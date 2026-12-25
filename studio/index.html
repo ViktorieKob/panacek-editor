@@ -1,0 +1,20 @@
+<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://hgvyyoghbbharjleezsd.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Asset Studio · Soukromé návrhy</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{max-width:1160px;margin:auto;padding:16px;background:#101325;color:#f7f5ff;font:16px/1.45 system-ui}header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h1,h2{margin:8px 0}small,a,output{color:#ffda8b}output{display:block;margin:10px 0}button,input,select,textarea{background:#292743;border:1px solid #676186;color:inherit;min-width:0;font:inherit;border-radius:10px;padding:10px}button{cursor:pointer}input,select,textarea{width:100%}label{display:block;margin:9px 0}form,article{background:#1b1d34;padding:16px;border-radius:15px}#login{max-width:410px;margin:6vh auto}button[type=submit]{background:#ffda8b;color:#231937;font-weight:bold}nav>*{flex:1 1 155px}nav input{flex:2 1 220px}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,45%),1fr));gap:10px;margin:12px 0}#grid button{text-align:left;display:flex;flex-direction:column;gap:5px}#grid img{height:115px}img{background:radial-gradient(#49345a,#27233e);width:100%;object-fit:contain;border-radius:8px}#photo{height:min(40vh,330px)}#edit{display:grid;grid-template-columns:1fr 1.2fr;gap:16px}#edit>*{min-width:0;overflow-wrap:anywhere}button:disabled{opacity:.55}footer{justify-content:center}#feedback{white-space:pre-wrap}textarea{resize:vertical} @media(max-width:620px){#edit{grid-template-columns:1fr}}
+</style>
+<header><h1>Asset Studio</h1><a href="/panacek-grafika/">Veřejná galerie</a><button hidden id="exit">Odhlásit</button></header>
+<form hidden id="login" method="post"><h2>Soukromé návrhy</h2>Přihlas se účtem majitelky hlavního editoru.
+<label>E-mail<input name="username" autocomplete="username" type="email" required></label>
+<label>Heslo<input name="password" type="password" autocomplete="current-password" required></label>
+<button type="submit">Přihlásit se</button> <button type="button" id="eye">Ukázat heslo</button></form>
+<output id="msg" role="status">Načítám Studio…</output>
+<section hidden id="list"><nav><input id="q" type="search" placeholder="Název, materiál, štítek…" aria-label="Hledat"><select id="theme" aria-label="Sada"></select><select id="category" aria-label="Kategorie"></select><select id="filter" aria-label="Stav"><option value="">Všechny prvky</option><option value="draft">S návrhem</option><option value="original">Bez návrhu</option></select></nav>
+<p id="count"></p><main id="grid"></main><footer><button id="prev">Předchozí</button><span id="page"></span><button id="next">Další</button></footer></section>
+<section hidden id="edit"><article><button id="back">← Katalog</button><h2 id="name"></h2><img id="photo" alt=""><p id="info"></p><small id="meta"></small><label>Historie úprav<select id="history"></select></label><p>Výběr načte údaje do formuláře. Uložením vznikne nová soukromá verze. Hra i editory zůstanou beze změny.</p></article>
+<form id="draft"><label>Název<input required id="title" maxlength="100"></label><label>Sekce<select id="section" required></select></label><label>Podskupina<select id="group" required></select></label>
+<label>Štítky oddělené čárkou<textarea required id="tags" rows="3"></textarea></label>
+<label>Soukromá poznámka<textarea id="note" rows="3" maxlength="1500"></textarea></label>
+<button type="submit" id="save">Uložit návrh</button><output role="status" id="feedback"></output></form></section>
+<script src="../discovery.js?v=4"></script><script type="module" src="studio.js?v=1"></script></html>

@@ -1,0 +1,111 @@
+import {connect} from '../pages-cloud.mjs?v=studio1'
+const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
+let client,items,latest,active,versions,page=0,dirty=false
+const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
+const options=(id,list,label)=>$(id).replaceChildren(new Option(label,''),...list.map(s=>new Option(s,s)))
+function mode(id){
+ for(const n of ['login','list','edit'])$(n).hidden=n!==id
+ $('msg').textContent=''
+ scrollTo(0,0)
+}
+$('eye').onclick=()=>{pw.type=pw.type==='password'?'text':'password';$('eye').textContent=pw.type==='password'?'Ukázat heslo':'Skrýt heslo'}
+login.onsubmit=async e=>{
+ e.preventDefault()
+ const submit=login.querySelector('[type=submit]')
+ submit.disabled=true
+ $('msg').textContent='Ověřuji účet…'
+ try{
+  client=await connect('sb_publishable_rW6Lj-Z98gGednMnbMy1Yg_cPqZT4n6',login.elements.username.value.trim(),pw.value)
+  const [catalog,heads]=await Promise.all([fetch('../catalog-5cff6cf95d8b4f6e.json').then(r=>r.json()),client.studioHeads()])
+  items=catalog.artwork.filter(r=>!r.archived&&!r.locked&&!r.id.endsWith('-skin-archive'))
+  latest=new Map(heads.map(v=>[v.asset_id,v]))
+  options('theme',[...new Set(items.map(r=>r.theme))].sort(),'Všechny sady')
+  options('category',discovery.categories,'Všechny sekce')
+  options('section',discovery.categories,'Vyber sekci')
+  paint();mode('list');$('exit').hidden=false
+ }catch(err){
+  if(client)await client.logout().catch(()=>{})
+  client=null
+  $('msg').textContent=err.message==='HTTP 400'?'Zkontroluj e-mail a heslo.':'Studio nelze otevřít. Zkontroluj oprávnění a připojení.'
+ }finally{pw.value='';pw.type='password';$('eye').textContent='Ukázat heslo';submit.disabled=false}
+}
+const leave=()=>!dirty||confirm('Zahodit neuložené změny?')
+$('exit').onclick=async()=>{if(leave()){dirty=false;document.body.replaceChildren();await client.logout().catch(()=>{});location.reload()}}
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}})
+function paint(){
+ const rows=[]
+ for(const original of items){
+  const v=latest.get(original.id)
+  const r=v?{...original,name:v.title,section:v.section,group:v.subgroup,tags:v.tags}:original
+  const filter=$('filter').value
+  if(filter&&Boolean(v)!==(filter==='draft'))continue
+  if($('theme').value&&r.theme!==$('theme').value||$('category').value&&discovery.category(r)!==$('category').value)continue
+  if($('q').value&&!discovery.matches(r,$('q').value)&&!discovery.matches(original,$('q').value))continue
+  rows.push({original,r,v})
+ }
+ const pages=Math.max(1,Math.ceil(rows.length/24))
+ page=Math.min(page,pages-1)
+ $('grid').replaceChildren(...rows.slice(page*24,page*24+24).map(({original,r,v})=>{
+  const b=document.createElement('button'),img=new Image(),label=document.createElement('small')
+  img.src=photo(r);img.alt='';img.loading='lazy'
+  label.textContent=[r.theme,discovery.group(r),v?'Návrh '+v.revision:''].filter(Boolean).join(' · ')
+  b.append(img,r.name,label);b.onclick=()=>openItem(original);return b
+ }))
+ $('count').textContent=rows.length+' z '+items.length+' · Pouze prvky vydané do hlavního editoru'
+ $('page').textContent=(page+1)+' / '+pages
+ $('prev').disabled=!page;$('next').disabled=page===pages-1
+}
+for(const id of ['theme','category','q','filter'])$(id).oninput=()=>{page=0;paint()}
+for(const [id,d] of [['prev',-1],['next',1]])$(id).onclick=()=>{page+=d;paint();scrollTo(0,0)}
+function groups(){options('group',discovery.groups($('section').value),'Vyber podskupinu')}
+$('section').onchange=groups
+$('draft').oninput=()=>dirty=true
+function load(v){
+ $('title').value=v?.title??active.name
+ $('section').value=v?.section??discovery.category(active)
+ groups()
+ $('group').value=v?.subgroup??discovery.group(active)
+ $('tags').value=(v?.tags??discovery.tags(active)).join(', ')
+ $('note').value=v?.note??''
+ $('feedback').textContent=''
+}
+let selected=0
+$('history').onchange=()=>{
+ if(!leave()){$('history').selectedIndex=selected;return}
+ selected=$('history').selectedIndex;load(versions[selected]);dirty=selected!==0
+}
+function historyList(){
+ $('history').replaceChildren(...versions.map(v=>new Option('Návrh '+v.revision+' · '+new Date(v.created_at).toLocaleString('cs'))),new Option('Vydaná verze'))
+ selected=0;load(versions[0]);dirty=false
+}
+async function openItem(r){
+ if($('grid').inert)return
+ $('grid').inert=true;$('msg').textContent='Načítám historii…'
+ try{
+  versions=await client.studioHistory(r.id)
+  active=r
+  $('photo').src=photo(r);$('name').textContent=r.name
+  $('info').textContent=[r.theme,r.functionalType,r.width+' × '+r.height+' px',r.id,r.version].join(' · ')
+  $('meta').textContent=discovery.tags(r).join(' · ')
+  historyList();mode('edit')
+ }catch{$('msg').textContent='Historii nelze načíst. Zkus se přihlásit znovu.'}
+ finally{$('grid').inert=false}
+}
+$('back').onclick=()=>{if(leave()){dirty=false;paint();mode('list')}}
+$('draft').onsubmit=async e=>{
+ e.preventDefault()
+ const tags=[...new Set($('tags').value.split(',').map(t=>t.trim()).filter(Boolean))]
+ const title=$('title').value.trim(),section=$('section').value,subgroup=$('group').value
+ const say=s=>$('feedback').textContent=s
+ if(!title||!tags.length||tags.length>30)return say('Zadej název a 1 až 30 štítků.')
+ if(!discovery.valid({...active,name:title,section,group:subgroup,tags})&&(section!==discovery.category(active)||subgroup!==discovery.group(active)||title!==active.name))return say('Zkontroluj zařazení podle funkce a názvu prvku.')
+ const data={asset_id:active.id,original_sha:active.sha256,revision:(versions[0]?.revision??0)+1,title,section,subgroup,tags,note:$('note').value}
+ $('edit').inert=true
+ try{
+  const [v]=await client.studioSave(data)
+  if(v.revision!==data.revision)throw Error()
+  versions.unshift(v);latest.set(active.id,v);historyList();say('Uloženo · soukromá verze '+v.revision)
+ }catch(err){say(err.message==='HTTP 409'?'Prvek má novější verzi. Zkopíruj si změny a otevři ho znovu.':'Uložení se nepotvrdilo. Zkontroluj připojení a historii.')}
+ finally{$('edit').inert=false}
+}
+mode('login')

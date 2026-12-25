@@ -20,6 +20,9 @@ export async function connect(key,email,password){
   }
   return {
     uid:auth.user.id,
+    studioHeads:()=>call('/rest/v1/studio_latest?select=asset_id,title,tags,section,subgroup,revision'),
+    studioHistory:id=>call('/rest/v1/studio_versions?select=asset_id,title,tags,section,subgroup,note,revision,created_at,original_sha&asset_id=eq.'+encodeURIComponent(id)+'&order=revision.desc'),
+    studioSave:body=>call('/rest/v1/studio_versions','POST',body),
     mapList:()=>call('/rest/v1/map_releases?select=world,slot,name,level_id'),
     changeMap:body=>call('/rest/v1/rpc/edit_map_release','POST',body),
     async update(id,revision,{name,level}){
