@@ -20,6 +20,8 @@ export async function connect(key,email,password){
   }
   return {
     uid:auth.user.id,
+    mapList:()=>call('/rest/v1/map_releases?select=world,slot,name,level_id'),
+    changeMap:body=>call('/rest/v1/rpc/edit_map_release','POST',body),
     async update(id,revision,{name,level}){
       if(!Number.isSafeInteger(revision)||revision<1)throw Error('revision')
       const level_json=JSON.stringify(level)

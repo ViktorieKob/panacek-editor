@@ -1,4 +1,4 @@
-import {connect} from './pages-cloud.mjs?v=3'
+import {connect} from './pages-cloud.mjs?v=4'
 const key='sb_publishable_rW6Lj-Z98gGednMnbMy1Yg_cPqZT4n6'
 const el=id=>document.getElementById(id)
 const prefix='panacek-editor-v1:'
@@ -159,3 +159,23 @@ bind('disable','click',async()=>{
   report('Vybraný level · jen místně')
   message('Další změny tohoto levelu zůstanou v zařízení.')
 })
+for(const id of ['world','slot'])for(let i=1;i<=10;i++)el(id).add(new Option(i,i))
+async function changeMap(remove){
+ const w=Number(el('world').value),s=Number(el('slot').value)
+ const target='Svět '+w+' · místo '+s
+ const existing=(await client.mapList()).find(r=>r.world===w&&r.slot===s)
+ if(remove&&!existing)return message(target+' je prázdné.')
+ if(!remove&&existing)return message(target+' už obsahuje '+existing.name+'. Nejprve level stáhni z mapy.')
+ if(!remove&&!el('remote').value)return message('Nejdřív vytvoř a vyber cloudovou zálohu.')
+ const row=remove?null:await client.read(el('remote').value)
+ if(row&&row.level.category!=='live')return message('Testovací level nelze vydat. Vyber zálohu ostrého levelu.')
+ if(!confirm(target+'\n'+(remove?'Stáhnout z mapy '+existing.name+'? Soukromá záloha zůstane.':
+ 'Veřejně vydat celou cloudovou kopii „'+row.name+'“ (revize '+row.revision+') včetně textů a dat levelu? Zkontroluj, že neobsahuje soukromé údaje.')))return message('Zrušeno.')
+ try{
+   await client.changeMap({w,s,draft:row?.id??null,rev:row?.revision??null,remove_id:existing?.level_id??null})
+   message(target+(remove?' · staženo z mapy.':' · vydáno. Znovu otevři mapu ve hře.'))
+ }catch{message('Změna nebyla potvrzena. Zkontroluj mapu a aktuální zálohu.')}
+}
+bind('publish','click',()=>changeMap(false))
+bind('withdraw','click',()=>changeMap(true))
+

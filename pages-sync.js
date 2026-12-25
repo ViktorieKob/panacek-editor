@@ -7,7 +7,7 @@
   const badge=document.getElementById('cloud-state')
   dialog.querySelector('button').onclick=()=>dialog.close()
   function open(){
-    if(!frame.src)frame.src='cloud.html?v=3'
+    if(!frame.src)frame.src='cloud.html?v=4'
     dialog.showModal()
     frame.contentWindow.postMessage({type:'refresh-local'},location.origin)
   }
