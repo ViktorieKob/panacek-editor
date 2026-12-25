@@ -1,0 +1,19 @@
+/* Shared workbench chrome, derived from .ed-mobile-bar in the level editor. */
+.ps-workbench-bar{position:relative!important;z-index:50!important;display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:4px!important;flex:0 0 46px!important;min-height:46px!important;max-height:46px!important;padding:4px 7px!important;box-sizing:border-box!important;min-width:0!important;width:100%;margin:0!important;background:linear-gradient(100deg,#191a2d,#27243d)!important;border-bottom:1px solid #514c6a!important}
+.ps-workbench-tools{display:flex;align-items:center;gap:4px;flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
+.ps-workbench-tools::-webkit-scrollbar{display:none}
+.ps-workbench-bar :is(button,a,summary).ps-workbench-tool{display:flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;flex:0 0 auto!important;box-sizing:border-box!important;height:36px!important;min-height:36px!important;max-height:36px!important;min-width:36px!important;max-width:none!important;margin:0!important;padding:0 8px!important;border-radius:9px!important;border:1px solid #706086!important;background:#29273e!important;color:#f6eadb!important;font:550 12px/1 system-ui,-apple-system,sans-serif!important;white-space:nowrap!important;text-decoration:none!important;cursor:pointer!important}
+.ps-workbench-tool svg{width:20px!important;height:20px!important;flex:0 0 20px;display:block}
+.ps-workbench-bar .ps-workbench-tool span{font:inherit!important;line-height:1!important;letter-spacing:normal!important;color:inherit!important}
+.ps-workbench-bar .ps-workbench-tool:is([aria-pressed=true],[aria-current=page]),.ps-workbench-bar .ps-workspaces[open]>summary{background:#51456c!important;border-color:#ad9acc!important;color:#fff4ff!important}
+.ps-workbench-bar .ps-workbench-primary{background:#ffd891!important;border-color:#ffe2ae!important;color:#261f32!important;font-weight:750!important}
+.ps-workbench-bar .ps-workbench-tool:disabled{opacity:.42;cursor:default!important}
+.ps-workbench-bar .ps-workbench-tool[hidden]{display:none!important}
+.ps-workbench-bar .ps-workbench-tool:focus-visible{outline:2px solid #ffe49e;outline-offset:-3px}
+.ps-workbench-bar .ps-workspaces{position:static!important;flex:0 0 auto;margin:0!important;align-self:center}
+.ps-workbench-bar .ps-workspaces>summary{list-style:none;padding:0 7px!important}
+.ps-workbench-bar .ps-workspaces>summary::-webkit-details-marker{display:none}
+.ps-workbench-bar .ps-workspace-links{position:absolute!important;left:7px!important;right:auto!important;top:calc(100% + 4px)!important;width:min(270px,calc(var(--ps-app-width,100vw) - 24px))!important;min-width:0!important;max-width:100%!important;max-height:calc(var(--ps-app-height,100dvh) - 62px - var(--ps-safe-top,0px) - var(--ps-safe-bottom,0px))!important;overflow:auto!important;overscroll-behavior:contain;background:#222438!important;border:1px solid #716b91!important;border-radius:12px!important;padding:6px!important;z-index:55!important;box-shadow:0 10px 24px #0e0e1fc4}
+.ps-workbench-bar .ps-workspace-links>a{min-height:36px!important;font:600 13px/1.2 system-ui!important;padding:7px 9px!important;border-radius:7px!important}
+.ps-workbench-separator{flex:0 0 1px;height:24px;background:#514c6a;margin:0 3px}
+.ps-workbench-bar a.ps-workbench-tool.ps-workbench-primary{background:#ffd891!important;border-color:#ffe2ae!important;color:#261f32!important;font-weight:750!important}

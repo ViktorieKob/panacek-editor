@@ -1,0 +1,43 @@
+.game-picker-native {display:none!important}
+.game-picker-trigger[hidden],.game-picker-backdrop[hidden] {display:none!important}
+.game-picker-trigger {
+  display:inline-flex;align-items:center;gap:.45em;min-width:0;max-width:100%;
+  min-height:2em;padding:.2em .55em;box-sizing:border-box;cursor:pointer;vertical-align:middle;
+  color:#fff1dc;background:#32243f;border:1px solid #9777b5;border-radius:8px;
+}
+.game-picker-trigger::after {content:"▾";flex:none;margin-inline-start:auto;color:#e5c4ff}
+.game-picker-value {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.game-picker-trigger[aria-disabled=true] {opacity:.55;cursor:default}
+.game-picker-trigger-swatch {width:1em;height:1em;border:1px solid #e8d4ed;border-radius:4px;flex:none}
+.game-picker-trigger:focus-visible,.game-picker-panel button:focus-visible {outline:2px solid #ffe4a3;outline-offset:-2px}
+.game-picker-backdrop {
+  position:fixed;inset:0;z-index:1000;display:grid;place-items:center;
+  box-sizing:border-box;padding:12px clamp(12px,5%,46px);background:#130e20ad;color:#fff1dc;
+}
+.game-picker-panel {
+  width:min(430px,100%);max-height:100%;min-height:0;display:flex;flex-direction:column;box-sizing:border-box;
+  overflow:hidden;background:#2c223a;border:2px solid #a87cca;border-radius:14px;
+  box-shadow:0 12px 30px #130a1fbf;font-size:15px;
+}
+.game-picker-panel .game-picker-header {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;
+  position:static;margin:0;
+}
+.game-picker-header h2 {margin:0;font:inherit;font-weight:750}
+.game-picker-panel button {
+  min-height:38px;padding:5px 10px;text-align:left;background:#38294a;color:#fff1dc;
+  border:1px solid #8462a1;border-radius:8px;font:inherit;cursor:pointer;white-space:normal;
+}
+.game-picker-header button {min-width:38px;text-align:center}
+.game-picker-content {
+  display:grid;gap:5px;padding:0 10px 10px;overflow:auto;overscroll-behavior:contain;
+}
+.game-picker-content button[aria-pressed=true] {background:#57406c;border-color:#ffd180;color:#ffe5ad}
+.game-picker-content button:disabled {opacity:.55}
+.game-picker-palette {display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.game-picker-palette button {min-height:28px}
+.game-picker-channel {display:grid;grid-template-columns:65px 1fr;align-items:center;gap:8px}
+.game-picker-channel input {width:100%;min-width:0;margin:0;accent-color:#e4bbff}
+.game-picker-swatch {display:flex;align-items:center;gap:7px}
+.game-picker-swatch::before {content:"";width:20px;height:20px;border-radius:4px;background:var(--swatch);border:1px solid #e8d4ed}
+.game-picker-content .game-picker-apply {background:#ffd085;color:#251830;text-align:center;font-weight:750}

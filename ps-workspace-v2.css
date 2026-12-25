@@ -1,0 +1,45 @@
+/* Panáček a stín · pracovní systém V2. Pouze pracovní rozhraní. */
+:root{--ps-bg:#101324;--ps-surface:#191d31;--ps-panel:#222438;--ps-raised:#302442;--ps-border:#454867;--ps-border-strong:#77729b;--ps-text:#f7f4ff;--ps-muted:#c6c5dc;--ps-primary:#ffd891;--ps-primary-ink:#271d2d;--ps-violet:#c6a9f4;--ps-mint:#aeece4;--ps-danger:#ff9b9b;--ps-radius:12px;--ps-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.ps-workspaces{position:relative;flex:0 0 auto;margin:0!important;align-self:center;z-index:24;font:650 14px/1.3 var(--ps-font);color:var(--ps-text);min-width:0}
+.ps-workspaces>summary,.ps-panel-toggle{list-style:none;display:inline-flex!important;align-items:center;justify-content:center;gap:7px;min-height:44px;background:var(--ps-raised);color:var(--ps-primary);border:1px solid var(--ps-border-strong);border-radius:8px;padding:8px 12px;cursor:pointer;font:650 14px/1.25 var(--ps-font);white-space:nowrap;margin:0}
+.ps-workspaces>summary::-webkit-details-marker{display:none}.ps-workspaces>summary>span{font-size:20px;line-height:1}.ps-workspaces[open]>summary,.ps-panel-toggle[aria-expanded=true]{background:var(--ps-primary);color:var(--ps-primary-ink);border-color:var(--ps-primary)}
+.ps-workspace-links{position:absolute;right:0;top:calc(100% + 6px);display:grid;gap:4px;padding:8px;min-width:220px;width:max-content;max-width:calc(100vw - 24px);max-height:min(65dvh,400px);overflow:auto;background:var(--ps-panel);border:1px solid var(--ps-border-strong);border-radius:12px;box-shadow:0 12px 30px #080918a6}
+.ps-workspace-links>a{display:flex!important;align-items:center;min-height:40px;padding:8px 10px;border:1px solid transparent;border-radius:8px;font:600 14px/1.3 var(--ps-font);text-decoration:none!important;color:var(--ps-text);background:transparent;white-space:normal;margin:0}
+.ps-workspace-links>a:hover{background:#39304a}.ps-workspace-links>a[aria-current=page]{background:var(--ps-primary);border-color:var(--ps-primary);color:var(--ps-primary-ink)}
+.ps-workspaces :focus-visible,.ps-panel-toggle:focus-visible{outline:2px solid var(--ps-primary);outline-offset:2px}
+.ps-panel-toggle{display:none!important}.ps-panel-toggle[hidden],.ps-workspace-links[hidden]{display:none!important}
+@media(max-width:800px){.ps-workspaces>summary{min-height:40px;padding:6px 9px;font-size:13px}.ps-panel-toggle{display:inline-flex!important}.ps-workspace-links{max-height:70dvh}}
+@media(max-height:520px) and (orientation:landscape){.ps-workspaces>summary{min-height:38px;padding:5px 9px}.ps-panel-toggle{display:inline-flex!important;min-height:38px;padding:5px 9px}.ps-workspace-links{max-height:calc(100dvh - 60px)}}
+/* Existing editor is the reference. Deliberately do not change the game canvas or runtime. */
+#app-sections>.ps-workspaces{margin-left:auto!important}#app-sections .ps-workspace-links{right:0}
+.section-menu> :is(a,button){border-radius:8px;font:650 14px/1.3 var(--ps-font)}
+.editor-v2 .ed-palette,.editor-v2 .ed-inspector{border-color:var(--ps-border);font-family:var(--ps-font)}
+.editor-v2 .ed-panel-search:focus-within{box-shadow:0 0 0 1px var(--ps-primary);border-color:var(--ps-primary)}
+.editor-v2 .ed-panel-search>input{font-size:16px}
+.editor-v2 .ed-icon:focus-visible,.editor-v2 .ed-property-icon:focus-visible{outline:2px solid var(--ps-primary);outline-offset:2px}
+.app-sections-open #app-sections>.ps-workspaces{margin-left:0!important;width:100%}.app-sections-open #app-sections .ps-workspace-links{position:static;width:100%;min-width:0;box-shadow:none;margin-top:4px}
+/* Left contents / middle catalogue / right filters. On small screens the actual filters slide out. */
+:root{--bg:var(--ps-bg);--panel:var(--ps-surface);--text:var(--ps-text);--muted:var(--ps-muted);--line:var(--ps-border);--accent:var(--ps-primary);--purple:var(--ps-violet)}
+.hero{background:var(--ps-surface)}.guide-layout{max-width:1700px;grid-template-columns:clamp(170px,15vw,220px) minmax(0,1fr);gap:12px}
+.guide-layout>aside{background:var(--ps-surface);border:1px solid var(--ps-border);padding:8px;border-radius:12px;align-self:start;position:sticky;top:66px}
+.guide-layout>aside nav{position:static;max-height:calc(100dvh - 100px)}
+.guide-layout:has(aside[hidden]){max-width:1550px}
+.guide-body>section:is(#animace,#katalog):not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) clamp(220px,19vw,285px);gap:12px;align-items:start}
+.guide-body>section:is(#animace,#katalog)>:not(.catalog-header):not(.ps-panel-toggle){grid-column:1;min-width:0}
+.guide-body>section .catalog-header{grid-column:2;grid-row:1/span 12;position:sticky;top:120px;background:var(--ps-surface);border:1px solid var(--ps-border);padding:12px;border-radius:12px;max-height:calc(100dvh - 135px);overflow:auto}
+.catalog-header .filters{grid-template-columns:1fr}.catalog-header .filter-categories{display:flex;flex-direction:column;gap:4px}.catalog-header .filter-category{width:100%;text-align:left}.catalog-header h2{font-size:1.2rem}
+.guide-body :is(.cards,.animation-grid){grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+.guide-body>section>.ps-panel-toggle{justify-self:end}
+@media(max-width:1100px),(max-height:520px) and (orientation:landscape){.guide-body>section:is(#animace,#katalog):not([hidden]){display:block}.guide-body>section>.ps-panel-toggle{display:inline-flex!important;margin-bottom:8px}.guide-body>section .catalog-header{display:none;position:fixed;inset:calc(52px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) auto;width:min(330px,90vw);max-height:none;z-index:19;box-shadow:0 10px 40px #000b}.guide-body>section .catalog-header.ps-panel-open{display:block}.guide-body>section .catalog-header .ps-panel-toggle{display:inline-flex!important;width:100%;margin-bottom:8px}}
+@media(max-width:850px){.guide-layout>aside{position:static;overflow:auto}.guide-layout{grid-template-columns:1fr}.guide-layout>aside nav{max-height:none}}
+@media(min-width:1101px) and (min-height:521px){.guide-body>section>.ps-panel-toggle,.catalog-header .ps-panel-toggle{display:none!important}}
+
+#app-sections:has(.ps-workspaces[open]){overflow:visible}.guide-top #app-sections>.ps-workspaces{margin-left:auto!important}.guide-top #app-sections .ps-workspace-links{z-index:40}.guide-top.app-sections-open #app-sections .ps-workspaces>summary{width:100%;justify-content:flex-start}.guide-top.app-sections-open #app-sections .ps-workspace-links{position:static;max-height:50dvh}
+
+/* Keep every navigation destination reachable in short logical viewports. */
+body.mobile-ui #prototyp #app-sections{
+  max-height:calc(var(--app-height) - 56px);
+  overflow:auto;overscroll-behavior:contain;
+  grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content
+}
+body.mobile-ui #prototyp #app-sections .ps-workspace-links{max-height:none;overflow:visible}

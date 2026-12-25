@@ -1,0 +1,39 @@
+.game-keyboard:not([open]){display:none}
+.game-keyboard{
+  position:fixed;inset:0;margin:0;padding:0;width:100dvw;height:100dvh;
+  max-width:none;max-height:none;box-sizing:border-box;border:0;background:transparent;
+  color:#fff1d2;font:600 16px system-ui,sans-serif;overflow:hidden;container-type:size
+}
+.game-keyboard::backdrop{background:#15102355}
+.game-keyboard-panel{
+  position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  display:grid;gap:4px;width:min(100%,850px);box-sizing:border-box;
+  padding:6px clamp(6px,1.3cqw,14px) 7px;border:1px solid #8662a2;border-radius:14px 14px 0 0;
+  background:#281d36;box-shadow:0 -4px 20px #120e1d88;max-height:100%;overflow:auto;overscroll-behavior:contain
+}
+.game-keyboard header{display:grid;grid-template-columns:1fr auto auto;gap:5px;align-items:center}
+.game-keyboard header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.game-keyboard textarea{
+  display:block;width:100%;box-sizing:border-box;padding:4px 8px;min-height:28px;resize:none;margin:0;
+  border:1px solid #755891;border-radius:6px;background:#1a1424;color:#fff4db;font:500 16px/1.2 system-ui,sans-serif
+}
+.game-keyboard-keys{display:grid;gap:3px;touch-action:manipulation}
+.game-keyboard-keys>div{display:flex;justify-content:center;gap:3px}
+.game-keyboard button{
+  margin:0;padding:0 3px;box-sizing:border-box;min-width:0;min-height:clamp(23px,9cqh,42px);
+  border:1px solid #8463a1;border-radius:6px;background:#48355e;color:#fff2dc;font:650 clamp(13px,3.8cqh,17px) system-ui,sans-serif;
+  touch-action:manipulation;user-select:none
+}
+.game-keyboard header button{padding-inline:10px;min-height:28px}
+.game-keyboard-keys button{flex:1 1 0;max-width:84px}
+.game-keyboard-keys .game-keyboard-space{flex:4 1 0;max-width:290px}
+.game-keyboard-accents button{background:#39294d;min-height:clamp(21px,7cqh,36px)}
+.game-keyboard button:is([aria-pressed=true],[data-keyboard-done],:active){background:#ffd17a;color:#271a2c;border-color:#ffe6a5}
+.game-keyboard button:focus-visible,.game-keyboard textarea:focus-visible{outline:2px solid #ffd17a;outline-offset:-2px}
+.game-keyboard-error{color:#ffd4bd;font-size:13px}
+@media (orientation:portrait) and (any-pointer:coarse){
+  .game-keyboard-landscape .game-keyboard{
+    top:0;left:100dvw;right:auto;bottom:auto;width:100dvh;height:100dvw;
+    transform:rotate(90deg);transform-origin:top left
+  }
+}

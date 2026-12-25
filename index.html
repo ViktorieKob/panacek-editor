@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="cs">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; connect-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'"><script src="pages-local.js"></script>
+  <meta charset="utf-8">
+  <meta name="editor-draft-scope" content="f50eb80032b84ed894c5a39166b54c76939037c7ac38ea344efcc6e53b5f18a5">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Editor - Panáček a stín</title>
+  <link rel="stylesheet" href="prototypes.css?v=uniform-cards-1">
+  <link rel="stylesheet" href="/panacek-editor/section-menu.css?v=1">
+  <script defer src="/panacek-editor/section-menu.js?v=1"></script>
+  <link rel="stylesheet" href="/panacek-editor/completion.css?v=130"><link rel="stylesheet" href="/panacek-editor/sign-card.css?v=293">
+<link rel="stylesheet" href="/panacek-editor/game-picker.css?v=1"><link rel="stylesheet" href="/panacek-editor/game-keyboard.css?v=1"><link rel="stylesheet" href="/panacek-editor/scene-art.css?v=quiet-editor-1"><link rel="apple-touch-icon" sizes="180x180" href="/panacek-editor/app-icons/editor.png"><link rel="icon" type="image/png" href="/panacek-editor/app-icons/editor.png"><link rel="stylesheet" href="/panacek-editor/ps-workspace-v2.css?v=3"><link rel="stylesheet" href="/panacek-editor/ps-in-app-select.css?v=1"><script src="/panacek-editor/ps-in-app-select.js?v=2" defer></script></head>
+<body>
+  <main id="prototyp" data-scene="editor" data-section-menu-root>
+    <header class="page-header">
+      <h1>Stíny</h1>
+    </header>
+    <button type="button" class="ed-icon section-menu-toggle" id="mobile-sections" aria-controls="app-sections" aria-expanded="false" aria-label="Hlavní navigace" title="Hlavní navigace"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button>
+    <nav class="test-menu section-menu" id="app-sections" aria-label="Hlavní navigace">
+      <button type="button" data-scene="editor" aria-current="page" aria-pressed="true">Editor levelu</button>
+      <a href="/panacek-editor/api/disconnected/zkusebna-panacka/">Zkušebna panáčka</a>
+      <a href="/panacek-editor/dokumentace/">Herní příručka</a>
+      <a href="#" data-ps-backup>Záloha levelu</a>
+      <a href="/panacek-editor/dokumentace/#novinky">Novinky a změny</a>
+      <a href="/panacek-editor/api/disconnected/hra/">Hrát hru</a>
+    <details class="ps-workspaces"><summary aria-label="Přejít na pracovní web"><span aria-hidden="true">▦</span> Pracovní weby</summary><div class="ps-workspace-links"><a href="/panacek-editor/api/disconnected/" aria-current="page">Ostrý editor</a><a href="/panacek-editor/api/disconnected/">Testovací editor</a><a href="/panacek-editor/api/disconnected/dokumentace/">Herní příručka</a><a href="/panacek-editor/api/disconnected/herni-prvky">Asset Studio</a><a href="/panacek-editor/api/disconnected/zkusebna-panacka/">Zkušebna</a><a href="/panacek-editor/api/disconnected/">Projektové centrum</a><a href="/panacek-editor/api/disconnected/">Mapa projektu</a></div></details>
+    </nav>
+    <section class="prototype-game" aria-labelledby="arcade-title" hidden>
+      <header>
+        <h2 id="arcade-title">Stín a brána</h2>
+        <p id="arcade-help">Šipky tě rozběhnou, tlačítko ↑ skočí. Na fialovém spínači pusť šipku a počkej, až se kruh naplní. Pak se rozběhni k bráně a přeskoč propast. Stín zopakuje tvoje zastavení.</p>
+      </header>
+      <div class="rotate-hint"><button type="button" class="view-toggle" aria-pressed="false">Hrát na šířku</button></div>
+      <div class="game-stage">
+      <div class="scene-tools">
+        <button type="button" class="test-menu-return">Zkoušky</button>
+        <button type="button" class="view-return" aria-label="Vrátit zobrazení na výšku">↶</button>
+        <button type="button" id="arcade-reset" aria-label="Restartovat kolo"><span aria-hidden="true" class="reset-symbol">↻</span><span class="reset-label">Restart</span></button>
+      </div>
+      <canvas id="arcade-canvas" width="600" height="400" aria-label="Herní plocha hry Stín"></canvas>
+      <div class="prototype-controls">
+        <div id="shadow-pad">
+          <button type="button" data-control="jump" aria-label="Skok">↑ <span>Skok</span></button>
+          <div class="shadow-directions">
+            <button type="button" data-control="left" aria-label="Doleva">‹</button>
+            <button type="button" data-control="right" aria-label="Doprava">›</button>
+          </div>
+        </div>
+      </div>
+      </div>
+      <p id="keyboard-help" class="shadow-keyboard-help">Na klávesnici použij ← a → pro pohyb, ↑ pro skok.</p>
+      <footer class="scene-status">
+        <p id="arcade-status" role="status"></p>
+      </footer>
+    </section>
+    <section class="free-lab" aria-labelledby="free-title" hidden>
+      <header class="wardrobe-header">
+        <h2 id="free-title">Volná hra</h2>
+        <div class="free-tools">
+          <label>Prostředí <select id="free-setting"><option value="rooftops">Městské střechy</option><option value="glasshouse">Skleník</option><option value="cave">Měsíční jeskyně</option></select></label>
+          <button type="button" id="free-reset">Restart</button>
+        </div>
+      </header>
+      <div class="free-layout">
+        <details class="free-settings"><summary>Prvky a kombinace</summary><aside class="free-config" aria-label="Nastavení volné hry">
+          <fieldset id="free-triggers"><legend>Spouštěče</legend></fieldset>
+          <fieldset id="free-targets"><legend>Prvky a jejich spouštěče</legend></fieldset>
+          <fieldset id="free-extras"><legend>Další prvky</legend></fieldset>
+        </aside></details>
+        <div class="free-play">
+          <canvas id="free-canvas" tabindex="0" width="900" height="380" role="img" aria-label="Hratelná plocha volné hry"></canvas>
+          <div class="free-pad" aria-label="Dotykové ovládání">
+            <button type="button" data-free-action="left" aria-label="Doleva">‹</button>
+            <button type="button" data-free-action="right" aria-label="Doprava">›</button>
+            <button type="button" data-free-action="jump">Skok</button>
+            <button type="button" data-free-action="climb">Nahoru</button>
+            <button type="button" data-free-action="down">Dolů</button>
+            <button type="button" data-free-action="use">Použít</button>
+          </div>
+          <div class="free-caption">
+            <p id="free-status" role="status"></p>
+            <p class="free-keys">← → Pohyb · ↑ Skok / lezení · ↓ Přikrčení / sestup · E Použít · R Restart</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="level-editor editor-v2" hidden aria-label="Editor levelu">
+      <header class="winter-header">
+        <h2>Vánoční výprava</h2>
+        <span id="winter-section"></span>
+        <span id="winter-objective"></span>
+        <button id="winter-restart" type="button">Hrát znovu</button>
+      </header>
+      <div class="ed-mobile-bar" role="toolbar" aria-label="Nástroje editoru">
+        <div class="ed-mobile-tools">
+          <button type="button" class="ed-icon" data-ed-drawer="files" aria-controls="ed-level-actions" aria-expanded="false" aria-label="Level a soubory" title="Level a soubory"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 13h8m-8 4h8"/></svg></button>
+          <button type="button" class="ed-icon" data-ed-panel="palette" aria-expanded="false" aria-label="Prvky" title="Prvky"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg><span>Prvky</span></button>
+          <button type="button" class="ed-icon" data-ed-panel="inspector" aria-expanded="false" aria-label="Vlastnosti" title="Vlastnosti"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6"/></svg></button>
+          <button type="button" class="ed-icon" data-ed-tool="select" aria-pressed="true" aria-label="Vybrat" title="Vybrat"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 3 14 10-7 1-3 6z"/></svg></button>
+          <button type="button" class="ed-icon" data-ed-tool="multi" aria-pressed="false" aria-label="Vybrat více" title="Vybrat více"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2" fill="none"/></svg></button>
+          <button type="button" class="ed-icon" data-ed-tool="pan" aria-pressed="false" aria-label="Posun mapy" title="Posun mapy"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20 M9 5l3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/></svg></button>
+          <button type="button" class="ed-icon" data-ed-terrain-brush aria-pressed="false" aria-controls="ed-snow-brush-tools" title="Štětec"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 15 9-11a1.4 1.4 0 0 1 2 2L10 17m-1-2c-2.8-1-3.8 1.1-4 3-.1 1-.7 1.6-1.6 2 2.5.7 5.6-.3 6.6-3"/></svg><span>Štětec</span></button>
+          <button type="button" class="ed-icon" data-ed-locator aria-expanded="false" aria-controls="ed-map-locator" title="Objekty na mapě"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6m-3-3v6"/></svg><span>Objekty</span></button>
+          <button type="button" class="ed-icon" data-ed-weather aria-label="Počasí" aria-expanded="false" aria-controls="ed-weather" title="Počasí"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 15a4 4 0 0 1-.2-8 6 6 0 0 1 11.4 1A3.5 3.5 0 0 1 18 15H6m2 3-1 3m6-3-1 3m6-3-1 3"/></svg></button>
+          <button type="button" class="ed-icon ed-preview-toggle" data-ed-animate aria-pressed="true" aria-label="Animace na mapě" title="Animace na mapě"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h4l3-6 4 12 3-6h4"/></svg></button>
+          <button type="button" class="ed-icon" data-ed-proxy="#ed-undo" disabled aria-label="Zpět" title="Zpět"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6-5 5 5 5 M4 11h10a5 5 0 0 1 5 5v2"/></svg></button>
+          <button type="button" class="ed-icon" data-ed-proxy="#ed-redo" disabled aria-label="Znovu" title="Znovu"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6 5 5-5 5 M20 11H10a5 5 0 0 0-5 5v2"/></svg></button>
+          <button type="button" class="ed-icon" data-ed-drawer="tools" aria-controls="ed-extra-tools" aria-expanded="false" aria-label="Další nástroje" title="Další nástroje"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h1m5 0h1m5 0h1"/></svg></button>
+          <button type="button" class="ed-icon ed-tutorial-open" data-ed-tutorial aria-label="Průvodce editorem" title="Průvodce editorem">?</button>
+          <button type="button" class="ed-icon" data-ed-help aria-label="Nápověda editoru" title="Nápověda editoru"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4m-5-6c0-2-3-3-3-7a6 6 0 0 1 12 0c0 4-3 5-3 7"/></svg></button>
+        </div>
+        <button type="button" class="ed-icon ed-mobile-play" data-ed-proxy="#ed-play" aria-label="Spustit level" title="Spustit level"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></svg><span>Hrát</span></button>
+      </div>
+      <header class="ed-top" id="ed-level-actions">
+        <div class="ed-file-heading">
+          <h2>Editor levelu</h2>
+          <button type="button" data-ed-tutorial>Průvodce</button>
+          <button type="button" class="ed-icon" data-ed-help aria-label="Nápověda editoru" title="Nápověda editoru"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4m-5-6c0-2-3-3-3-7a6 6 0 0 1 12 0c0 4-3 5-3 7"/></svg></button>
+        </div>
+        <label class="ed-file-name"><span>Název levelu</span>
+          <input id="ed-name" aria-label="Název levelu" placeholder="Název levelu" maxlength="100">
+        </label>
+        <div class="ed-save-with-status"><button id="ed-save" type="button" class="ed-primary">Uložit</button><span id="ed-autosave" role="status"></span></div>
+        <details class="ed-command-menu ed-file-menu">
+          <summary>Levely</summary>
+          <div class="ed-command-panel">
+            <button type="button" id="ed-level-settings">Nastavení levelu</button>
+            <div class="ed-file-buttons">
+              <button id="ed-copy-level" type="button">Uložit kopii</button>
+              <button id="ed-new-level" type="button">＋ Nový level</button>
+              <button type="button" data-ps-backup>Záloha levelu</button><button id="ed-local-drafts" type="button">Místní koncepty</button>
+              <button id="ed-motion-copy" type="button">Náhled animací na kopii</button>
+            </div>
+            <nav class="ed-file-library" aria-label="Knihovna levelů">
+              <button type="button" data-level-category="test">Testovací levely</button>
+              <button type="button" data-level-category="ai">Testovací levely od AI</button>
+              <button type="button" data-level-category="live">Ostré levely</button>
+            </nav>
+          </div>
+        </details>
+        <details class="ed-walkthrough" hidden><summary>Postup levelu</summary><ol></ol></details>
+        <button id="ed-play" class="ed-primary">Spustit level</button>
+      </header>
+      <div class="ed-tools" id="ed-extra-tools">
+        <button data-ed-tool="select" aria-pressed="true">Vybrat</button>
+        <button data-ed-tool="multi" aria-pressed="false">Vybrat více</button>
+        <button data-ed-tool="pan" aria-pressed="false" title="Na PC také tahem pravým tlačítkem">Posun mapy</button>
+        <button id="ed-undo" title="Ctrl+Z">Zpět</button><button id="ed-redo" title="Ctrl+Y">Znovu</button>
+        <button type="button" class="ed-preview-toggle" id="ed-preview" data-ed-animate aria-pressed="true">Animace na mapě</button>
+        <details class="ed-command-menu">
+          <summary>Mapa</summary>
+          <div class="ed-command-panel">
+            <div class="ed-command-zoom" role="group" aria-label="Přiblížení mapy">
+              <button id="ed-zoom-out" aria-label="Oddálit">−</button><output id="ed-zoom">100 %</output><button id="ed-zoom-in" aria-label="Přiblížit">+</button>
+            </div>
+            <button id="ed-home">Přejít na start</button>
+            <button id="ed-hidden" aria-pressed="false" title="V editoru zobrazit ukryté odměny a obrysy neviditelných prvků">Ukázat schované</button>
+          </div>
+        </details>
+        <button type="button" id="ed-snow-brush" data-ed-terrain-brush aria-pressed="false" aria-controls="ed-snow-brush-tools">Štětec</button>
+        <details class="ed-command-menu">
+          <summary>Testování</summary>
+          <div class="ed-command-panel">
+            <button id="ed-test-here">Test od místa</button>
+            <button id="ed-hitboxes" aria-pressed="false" title="Kolizní obrysy postavy a hlavic kladiv">Hitboxy</button>
+            <div class="ed-command-zoom">
+              <button id="ed-preview-reset" disabled>Náhled od začátku</button><output id="ed-preview-time" aria-label="Čas náhledu">0.0 s</output>
+            </div>
+          </div>
+        </details>
+        <button type="button" data-ed-weather aria-expanded="false" aria-controls="ed-weather">Počasí</button>
+        <button type="button" id="ed-timed-test">Test před vydáním</button>
+        <button type="button" id="ed-map-locator-toggle" data-ed-locator aria-expanded="false" aria-controls="ed-map-locator">Objekty na mapě</button>
+        <span class="ed-insert-status"></span>
+        <button data-ed-panel="palette">Prvky</button><button data-ed-panel="inspector">Vlastnosti</button>
+      </div>
+      <div class="ed-layout">
+        <aside class="ed-palette" id="ed-palette" aria-label="Paleta prvků">
+          <div class="ed-palette-top">
+            <div class="ed-palette-search ed-panel-search">
+              <input id="ed-search" type="search" placeholder="Hledat ve všech kategoriích…" aria-label="Hledat prvek nebo štítek">
+              <button type="button" class="ed-panel-close" id="ed-close-palette" aria-label="Zavřít prvky">×</button>
+            </div>
+            <div class="ed-category"><div class="ed-category-options" role="group" aria-label="Knihovna prvků"></div></div>
+          </div>
+          <div class="ed-catalog"></div>
+          <details class="ed-object-tree"><summary>Objekty v mapě</summary><div></div></details>
+        </aside>
+        <div class="ed-palette-resizer" role="separator" aria-label="Šířka panelu s prvky" aria-controls="ed-palette"
+          aria-orientation="vertical" aria-valuemin="150" aria-valuemax="480" aria-valuenow="198" tabindex="0"
+          title="Tažením upravíš šířku panelu. Dvojklik obnoví výchozí."></div>
+        <div class="ed-stage">
+          <span id="ed-autosave-mobile" role="status"></span>
+          <canvas data-art-loading="true" id="editor-canvas" tabindex="0" aria-label="Mapa levelu"></canvas><div data-art-overlay role="status">Načítám grafiku…</div>
+          <div id="ed-hint-map-tools" hidden>
+            <span data-hint-area-status role="status">Táhni rámeček nebo jeho rohy.</span>
+            <button type="button" data-hint-area-draw aria-pressed="false">Nakreslit novou</button>
+            <button type="button" data-hint-area-reset>Výchozí dosah</button>
+            <button type="button" class="ed-primary" data-hint-area-done>Hotovo</button>
+          </div>
+          <div id="ed-weather-drawing" hidden>
+            <span data-weather-instruction aria-live="polite"></span>
+            <button type="button" class="ed-primary" data-weather-done hidden>Hotovo</button>
+            <button type="button" data-weather-cancel>Zrušit</button>
+            <div data-weather-choices hidden></div>
+          </div>
+          <aside id="ed-weather" aria-label="Počasí a atmosféra" hidden>
+            <header><strong>Počasí a atmosféra</strong><button type="button" data-weather-close aria-label="Zavřít počasí">×</button></header>
+            <div class="ed-weather-actions">
+              <button type="button" data-weather-add>＋ Přidat efekt</button>
+              <button type="button" data-weather-preview aria-pressed="true">Náhled</button>
+            </div>
+            <div data-weather-list></div>
+          </aside>
+          <aside id="ed-map-locator" aria-label="Objekty na mapě" hidden>
+            <header><strong>Objekty na mapě</strong><button type="button" data-locator-close aria-label="Zavřít seznam objektů">×</button></header>
+            <input type="search" data-locator-search placeholder="Hledat objekt nebo typ…" aria-label="Hledat v objektech na mapě">
+            <div class="ed-locator-list" data-locator-list></div>
+            <footer data-locator-selection hidden>
+              <span role="status" data-locator-status></span>
+              <button type="button" data-locator-clear>Zrušit výběr</button>
+            </footer>
+          </aside>
+          <div id="ed-group-selection" hidden>
+            <span id="ed-group-count" aria-live="polite"></span>
+            <button type="button" id="ed-select-all">Označit vše</button>
+            <button type="button" id="ed-create-group" class="ed-primary" aria-expanded="false" aria-controls="ed-group-melt-choice" disabled>Seskupit</button>
+            <div id="ed-group-melt-choice" hidden>
+              <p>Jak má ve skupině tát sníh a led?</p>
+              <button type="button" id="ed-group-melt-together">Společné tání</button>
+              <button type="button" id="ed-group-melt-separate">Každý díl zvlášť</button>
+            </div>
+            <button type="button" id="ed-batch-surface" aria-expanded="false" aria-controls="ed-batch-surface-panel" disabled>Přidat pokrývku</button>
+            <div id="ed-batch-surface-panel" hidden>
+              <label>Povrch <select id="ed-batch-surface-kind"><option value="snowCoating">Sněhová pokrývka</option><option value="iceCoating">Náledí</option></select></label>
+              <label>Tloušťka (px) <input id="ed-batch-surface-depth" type="number" min="1" max="80" step="1" value="16"></label>
+              <small>Kliknutím na prvek v mapě ho zahrneš nebo vynecháš.</small>
+              <div id="ed-batch-surface-targets" role="group" aria-label="Prvky pro pokrývku"></div>
+              <small id="ed-batch-surface-summary" aria-live="polite"></small>
+              <button type="button" id="ed-apply-surface" class="ed-primary" disabled>Přidat na vybrané</button>
+            </div>
+            <button type="button" id="ed-multi-actions" aria-expanded="false" aria-controls="ed-multi-actions-panel" disabled>Upravit výběr</button>
+            <div id="ed-multi-actions-panel" hidden>
+              <button type="button" data-multi-action="lock">Zamknout polohu</button>
+              <button type="button" data-multi-action="transparency">Zprůhlednit</button>
+              <button type="button" data-multi-action="angle">Otočit o 90°</button>
+              <button type="button" data-multi-action="flipX">Zrcadlit do stran</button>
+              <button type="button" data-multi-action="flipY">Zrcadlit nahoru / dolů</button>
+              <details id="ed-multi-corners">
+                <summary>Zaoblení rohů</summary>
+                <label>Rohy <select id="ed-multi-corner-scope">
+                  <option value="all">Všechny</option><option value="top">Horní</option><option value="bottom">Dolní</option>
+                  <option value="0">Levý horní</option><option value="1">Pravý horní</option>
+                  <option value="2">Pravý dolní</option><option value="3">Levý dolní</option>
+                </select></label>
+                <label>Poloměr (px) <input id="ed-multi-corner-radius" type="number" min="0" max="100" step="1" value="12"></label>
+                <button type="button" data-multi-action="corners">Použít zaoblení</button>
+              </details>
+              <button type="button" data-multi-action="delete">Smazat výběr</button>
+            </div>
+            <button type="button" id="ed-cancel-group" aria-label="Zrušit výběr">×</button>
+          </div>
+          <div id="ed-snow-brush-tools" hidden>
+            <label>Materiál <select id="ed-snow-brush-material"></select></label>
+            <div id="ed-snow-brush-shape-picker"><select id="ed-snow-brush-shape" hidden aria-label="Tvar stopy"></select></div>
+            <label>Velikost (px) <input id="ed-snow-brush-depth" type="number" required min="2" max="80" step="1" value="16"></label>
+            <label>Vyhlazení <input id="ed-snow-brush-smoothing" type="range" min="0" max="100" step="1" value="35">
+              <output id="ed-snow-brush-smoothing-value" for="ed-snow-brush-smoothing">35 %</output></label>
+            <button type="button" id="ed-snow-brush-new">Nová kresba</button><button type="button" id="ed-snow-brush-done">Hotovo</button>
+          </div>
+          <div id="ed-cable-map-tools" hidden>
+            <button type="button" data-cable-draw>Naklikat trasu</button>
+            <span data-cable-step role="status" hidden></span>
+            <button type="button" data-cable-cancel hidden>Zrušit trasování</button>
+          </div>
+          <div id="ed-sign-editor" class="ed-overlay" hidden>
+            <section class="ed-overlay-card ed-sign-editor-card" role="dialog" aria-labelledby="ed-sign-title">
+              <header><h2 id="ed-sign-title">Text cedule</h2><button type="button" data-sign-cancel aria-label="Zavřít bez uložení">×</button></header>
+              <label for="ed-sign-text">Zpráva</label>
+              <textarea id="ed-sign-text" rows="6"></textarea>
+              <fieldset><legend>Vložit obrázek do textu</legend><input type="search" data-sign-search aria-label="Najít obrázek" placeholder="Najít obrázek"><div data-sign-icons></div></fieldset>
+              <fieldset class="ed-sign-control-picker">
+                <legend>Vložit ovládání do textu</legend>
+                <select data-sign-control aria-label="Herní akce"></select>
+                <button type="button" data-sign-insert-control>Vložit</button>
+              </fieldset>
+              <h3>Náhled ve hře</h3>
+              <div class="ed-sign-preview-modes" role="group" aria-label="Zařízení v náhledu">
+                <button type="button" data-sign-platform="desktop" aria-pressed="true">PC</button>
+                <button type="button" data-sign-platform="mobile" aria-pressed="false">Mobil</button>
+              </div>
+              <p class="ed-sign-message" data-sign-preview></p>
+              <button type="button" class="ed-primary" data-sign-save>Použít text</button>
+              <button type="button" data-sign-cancel>Zrušit</button>
+            </section>
+          </div>
+          <div id="ed-sign-in-game" class="level-sign-card" role="status" hidden></div>
+          <div id="ed-guide" class="ed-overlay" hidden>
+            <section class="ed-overlay-card ed-guide-card" role="dialog" aria-labelledby="ed-guide-title">
+              <header><h2 id="ed-guide-title">Nápověda editoru</h2><button type="button" data-guide-close aria-label="Zavřít nápovědu">×</button></header>
+              <label>Najít prvek <input type="search" data-guide-search></label>
+              <label>Prvek <select data-guide-item></select></label>
+              <article data-guide-content aria-live="polite"></article>
+            </section>
+          </div>
+          <div id="ed-inventory-chooser" class="ed-overlay" hidden>
+            <section class="ed-overlay-card" role="dialog" aria-labelledby="ed-inventory-chooser-title">
+              <header><h2 id="ed-inventory-chooser-title">Který předmět upravit?</h2><button type="button" data-inventory-cancel aria-label="Zavřít výběr předmětu">×</button></header>
+              <div class="ed-inventory-choices"></div>
+            </section>
+          </div>
+          <div id="ed-library" class="ed-overlay" hidden>
+            <section class="ed-overlay-card ed-library-card" role="dialog" aria-modal="true" aria-labelledby="ed-library-title">
+              <header><h2 id="ed-library-title"></h2><button type="button" data-library-close aria-label="Zavřít seznam levelů">×</button></header>
+              <div id="ed-library-list"></div>
+            </section>
+          </div>
+          <div id="ed-preset-dialog" class="ed-overlay" hidden>
+            <form class="ed-overlay-card ed-save-card" role="dialog" aria-modal="true" aria-labelledby="ed-preset-title">
+              <header><h2 id="ed-preset-title">Uložit do Mých objektů</h2><button type="button" data-preset-cancel aria-label="Zavřít ukládání">×</button></header>
+              <div class="ed-save-fields">
+                <label class="ed-save-name">Název objektu
+                  <input type="text" data-preset-name required maxlength="100">
+                </label>
+              </div>
+              <p role="status" data-preset-status></p>
+              <div class="ed-actions">
+                <button type="button" data-preset-cancel>Zrušit</button>
+                <button type="submit" class="ed-primary">Uložit objekt</button>
+              </div>
+            </form>
+          </div>
+          <div id="ed-save-dialog" class="ed-overlay" hidden>
+            <form class="ed-overlay-card ed-save-card" role="dialog" aria-modal="true" aria-labelledby="ed-save-title">
+              <header><h2 id="ed-save-title">Uložit level</h2><button type="button" data-save-cancel aria-label="Zavřít ukládání">×</button></header>
+              <div class="ed-save-fields">
+                <label class="ed-save-name">Název levelu
+                  <input type="text" data-save-name required maxlength="100" placeholder="Napiš název levelu">
+                </label>
+                <label>Kategorie
+                  <select required aria-label="Kategorie uloženého levelu">
+                    <option value="test">Testovací levely</option>
+                    <option value="live">Ostré levely</option>
+                  </select>
+                </label>
+                <label>Způsob uložení
+                  <select data-save-mode>
+                    <option value="current" data-save-current>Uložit změny</option>
+                    <option value="new">Uložit jako nový level</option>
+                    <option value="overwrite">Přepsat vybraný level</option>
+                  </select>
+                </label>
+                <label class="ed-save-target" hidden>Level k přepsání
+                  <select data-save-target disabled></select>
+                </label>
+              </div>
+              <p class="ed-save-meta" data-save-meta></p>
+              <p class="ed-save-status" data-save-status role="status" hidden></p>
+              <footer class="ed-result-actions">
+                <button type="submit" class="ed-primary" data-save-confirm>Uložit</button>
+                <button type="submit" class="ed-primary" data-save-publish hidden>Uložit a aktualizovat ve hře</button>
+                <button type="button" data-save-cancel>Zrušit</button>
+              </footer>
+            </form>
+          </div>
+          <div id="ed-confirm" class="ed-overlay" hidden>
+            <section class="ed-overlay-card ed-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="ed-confirm-title" aria-describedby="ed-confirm-message" tabindex="-1">
+              <h2 id="ed-confirm-title"></h2>
+              <p id="ed-confirm-message"></p>
+              <ul data-confirm-levels hidden></ul>
+              <footer class="ed-result-actions">
+                <button type="button" data-confirm-cancel>Zrušit</button>
+                <button type="button" data-confirm-alternative hidden></button>
+                <button type="button" data-confirm-accept>Potvrdit</button>
+              </footer>
+            </section>
+          </div>
+          <div id="ed-result" class="ed-overlay completion-overlay" hidden>
+            <section class="result-card" role="dialog" aria-modal="true" aria-labelledby="ed-result-title">
+              <h2 class="result-title" id="ed-result-title"></h2>
+              <p class="result-level"></p>
+              <div id="ed-result-stars" class="result-stars" role="img"></div>
+              <div class="result-stats">
+<div><span class="result-icon clock" aria-hidden="true">⏱︎</span><span>Čas<strong class="result-time">00:00</strong></span></div>
+<div><span class="result-icon moon" aria-hidden="true">☾</span><span>Měsíční mince<strong class="result-moons">0 / 0</strong></span></div>
+<div><span class="result-icon shard" aria-hidden="true"><i></i></span><span>Stínové střepy<strong class="result-shards">0 / 0</strong></span></div>
+</div>
+              <div id="ed-time-suggestion" hidden>
+                <strong>Návrh časových limitů</strong><output id="ed-time-limits"></output>
+                <button type="button" class="gold" id="ed-use-time-limits">Použít časy v hodnocení</button>
+              </div>
+              <div class="result-actions result-actions-editor">
+                <button type="button" data-result-editor>Zpět do editoru</button>
+                <button type="button" class="gold" data-result-checkpoint hidden>Zpět od checkpointu</button>
+                <button type="button" data-result-restart>Od začátku</button>
+              </div>
+            </section>
+          </div>
+          <p id="ed-goal-missing" role="status" hidden></p>
+          <div id="ed-resume-menu" hidden>
+            <div class="ed-resume-card" role="group" aria-labelledby="ed-resume-title">
+              <strong id="ed-resume-title">Rozehraný test</strong>
+              <p role="status"></p>
+              <button type="button" class="ed-primary" data-ed-resume>Pokračovat</button>
+              <button type="button" data-ed-fresh>Od začátku</button>
+              <button type="button" data-ed-cancel-resume>Zpět do editoru</button>
+            </div>
+          </div>
+          <div class="ed-corner-popup" id="ed-corner-popup" role="group" aria-label="Zaoblení rohů" hidden>
+            <div class="ed-corner-scopes"></div>
+            <button type="button" id="ed-corner-value" aria-label="Poloměr rohu, upravit tažením" title="Táhni nahoru nebo dolů"><b aria-hidden="true">↕</b><span></span></button>
+            <button type="button" class="ed-corner-close" aria-label="Zavřít zaoblení rohů">×</button>
+          </div>
+          <details class="ed-object-menu" hidden>
+            <summary aria-label="Rychlé akce objektu"><span aria-hidden="true">⋯</span></summary>
+            <div class="ed-object-menu-actions" role="group" aria-label="Rychlé akce objektu">
+              <div class="ed-object-surfaces" hidden></div>
+              <button type="button" data-object-action="properties"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6"/></svg>Vlastnosti</button>
+              <button type="button" data-object-action="duplicate"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5V4H4v12h1"/></svg>Duplikovat</button>
+              <button type="button" data-object-action="copy"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5V4H4v12h1"/></svg>Kopírovat</button>
+              <button type="button" data-object-action="paste"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5H5v15h14V5h-3M9 3h6v4H9z"/></svg>Vložit kopii</button>
+              <div class="ed-object-transforms" role="group" aria-label="Otočení a zrcadlení">
+                <button type="button" data-object-action="rotate" aria-label="Otočit o 90°" title="Otočit o 90°"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8a8 8 0 1 1-1 8M5 3v5h5"/></svg></button>
+                <button type="button" data-object-action="mirror-x" aria-label="Zrcadlit do stran" title="Zrcadlit do stran"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M9 12H3m3-3-3 3 3 3m9-3h6m-3-3 3 3-3 3"/></svg></button>
+                <button type="button" data-object-action="mirror-y" aria-label="Zrcadlit nahoru a dolů" title="Zrcadlit nahoru a dolů"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18m-9-3V3m-3 3 3-3 3 3m-3 9v6m-3-3 3 3 3-3"/></svg></button>
+              </div>
+              <div class="ed-object-layer-steps" role="group" aria-label="Pořadí překrývajících se prvků" hidden>
+                <button type="button" data-layer-direction="-1" aria-label="Posunout o jeden dozadu" title="Posunout o jeden dozadu">Vzad</button>
+                <button type="button" data-layer-direction="1" aria-label="Posunout o jeden dopředu" title="Posunout o jeden dopředu">Vpřed</button>
+              </div>
+              <button type="button" data-object-action="grid-snap" aria-pressed="false" style="white-space:normal;height:auto;min-height:40px"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 2v20M16 2v20M2 8h20M2 16h20"/></svg><span>Přichytit k mřížce</span></button>
+              <button type="button" data-object-action="smart-snap" aria-pressed="false" style="white-space:normal;height:auto;min-height:40px" title="Zarovná hrany a středy k okolním objektům"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v9a7 7 0 0 0 14 0V4h-5v9a2 2 0 0 1-4 0V4ZM5 8h5m4 0h5"/></svg><span>Magnet · zarovnat k objektům</span></button>
+              <button type="button" data-object-action="lock" aria-pressed="false" title="Zámek polohy">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="ed-lock-open" d="M8 11V7a4 4 0 0 1 7.5-2"/><path class="ed-lock-closed" d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/></svg><span>Zamknout</span>
+              </button>
+              <button type="button" data-object-action="transparency" aria-pressed="false" title="Průhlednost pouze v editoru">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="ed-transparency-slash" d="M4 20 20 4"/></svg><span>Zprůhlednit</span>
+              </button>
+              <button type="button" data-object-action="save-preset">Uložit do Mých objektů</button>
+              <button type="button" data-object-action="remove-member" hidden>Odebrat ze skupiny</button>
+              <button type="button" data-object-action="asset-studio" hidden title="Otevřít zdrojový prvek v samostatné kartě"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 21l7-7m-6 0h6v6"/></svg>Asset Studio</button>
+              <button type="button" data-object-action="delete"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></svg>Smazat</button>
+            </div>
+          </details>
+          <div class="ed-lives"><span>Životy</span><span class="ed-life-gems" aria-hidden="true"></span><span class="ed-life-count" role="status"></span>
+            <button type="button" id="ed-test-invulnerable" aria-pressed="false" title="Zapnout nebo vypnout nesmrtelnost v testu">Nesmrtelnost</button>
+          </div>
+          <output id="ed-test-stopwatch" aria-label="Čas v testu před vydáním" aria-live="off" hidden></output>
+          <aside class="ed-inventory" aria-label="Inventář"><span>Inventář</span><div id="ed-inventory-items" role="list"></div></aside>
+          <div class="ed-touch" aria-label="Ovládání hry">
+            <div class="ed-touch-move"><button type="button" class="ed-icon" data-ed-key="left" aria-label="Doleva" title="Doleva"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7M7 12h13"/></svg></button><button type="button" class="ed-icon" data-ed-key="right" aria-label="Doprava" title="Doprava"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 5 7 7-7 7m7-7H4"/></svg></button></div>
+            <div class="ed-touch-actions"><button type="button" class="ed-icon" data-ed-key="slide" aria-label="Skluz" title="Skluz (Shift)"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="15.5" cy="5.6" r="2"/><path d="m13.3 9-4.1 3.2-3.8 1.4m3.8-1.4 4.1 3.1 6.1 1.4M9.2 12.2 7.4 16l-3.9 1.2M3 21h18M2 9h5"/></svg></button><button type="button" class="ed-icon" data-ed-key="down" aria-label="Krčení / dolů" title="Krčení / dolů"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 13 7 7 7-7m-7 7V4"/></svg></button><button type="button" class="ed-icon" data-ed-key="switch" aria-label="Přepnout postavu" title="Přepnout postavu"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"/></svg></button><button type="button" class="ed-icon" data-ed-key="climb" hidden aria-label="Šplhat" aria-pressed="false" title="Šplhat / pustit lano (W)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3c-3 3-3 6 0 8l9 5a2.8 2.8 0 0 1-3 4.7l-4-2.3a3 3 0 0 1 3-5.2l3 1.7M10 3c-3 2-3 4-1 5l8 4M6.5 9.5l2-2.1M10 11.5l2-2.1M13.5 13.5l2-2.1M16 19l2-2.1"/></svg></button><button hidden type="button" class="ed-icon" data-ed-key="anchor" aria-label="Ukotvit stín" title="Ukotvit stín (T)"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="anchor-pin" d="M12 21s6-6 6-12a6 6 0 0 0-12 0c0 6 6 12 6 12Z"/><circle class="anchor-pin" cx="12" cy="9" r="2"/><path class="anchor-call" d="M19 6h-6a6 6 0 0 0 0 12h5m-2-3 3 3-3 3M5 6l-2 2 2 2"/></svg></button><button type="button" class="ed-icon" data-ed-key="use" aria-label="Použít" title="Použít"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v3m0 14v3M2 12h3m14 0h3 M12 7l5 5-5 5-5-5z"/></svg></button><button hidden type="button" class="ed-icon" data-ed-key="dropHose" aria-label="Položit hadici" title="Položit hadici (R)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h6a3 3 0 1 1-3 3m0 0a2 2 0 1 0 2 2h3m8-3v10m-3-3 3 3 3-3"/></svg></button><button hidden type="button" class="ed-icon" data-ed-key="wand" aria-label="Mávnout kouzelnou hůlkou" title="Mávnout kouzelnou hůlkou (S)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 20 12-12M17 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM6 4v4M4 6h4m12 8v4m-2-2h4"/></svg></button><button hidden type="button" class="ed-icon" data-ed-key="throw" aria-label="Hodit kamínkem" title="Hodit kamínkem"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19c3-10 8-14 16-14m-5-3 6 3-4 5m-8 9 2-2 2 2-1 2H9z"/></svg></button><button type="button" class="ed-icon" data-ed-key="up" aria-label="Skok / nahoru" title="Skok / nahoru"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7m-7-7v16"/></svg></button></div>
+            <div class="ed-touch-corner"><button type="button" class="ed-icon" id="ed-back-checkpoint" disabled aria-label="Zpět od checkpointu" title="Zpět od checkpointu">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5v15m0-14c5-4 9 3 14-1v9c-5 4-9-3-14 1M9 20h8m-5-3-3 3 3 3"/></svg><span>Zpět od checkpointu</span>
+            </button><button type="button" class="ed-icon" data-ed-key="restart" aria-label="Od začátku" title="Od začátku"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8 M4 4v6h6"/></svg></button></div>
+            <button type="button" class="ed-icon" data-ed-proxy="#ed-play" data-ed-exit aria-label="Ukončit test" title="Ukončit test"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          </div>
+        </div>
+        <div class="ed-inspector-resizer" role="separator" aria-label="Šířka panelu vlastností"
+          aria-controls="ed-inspector" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="520"
+          aria-valuenow="238" tabindex="0" title="Tažením rozšíříš panel vlastností. Dvojklik obnoví šířku."></div>
+        <aside id="ed-inspector" class="ed-inspector" aria-label="Vlastnosti objektu"></aside>
+      </div>
+      <footer class="ed-footer"><span id="ed-status" role="status"></span><span id="ed-coordinates"></span></footer>
+      <div class="ed-tutorial-shade" aria-hidden="true" hidden><i></i><div data-tutorial-outlines></div></div>
+      <aside class="ed-tutorial" aria-labelledby="ed-tutorial-title" hidden>
+        <div class="ed-tutorial-heading"><span class="ed-tutorial-grip" title="Přetáhni panel za horní lištu" aria-hidden="true">⠿</span><span data-tutorial-count></span><button type="button" data-tutorial-topics hidden>Témata</button><button type="button" data-tutorial-close>Zavřít</button></div>
+        <h3 id="ed-tutorial-title" data-tutorial-title aria-live="polite"></h3>
+        <p data-tutorial-text></p>
+        <div class="ed-tutorial-syllabus" data-tutorial-syllabus hidden></div>
+        <p class="ed-tutorial-confirm-hint" data-tutorial-confirm-hint hidden>Až budeš s úpravou spokojená, stiskni Pokračovat.</p>
+        <div class="ed-tutorial-actions">
+          <button class="ed-primary" type="button" data-tutorial-test-here hidden>Spustit od místa</button>
+          <button type="button" data-tutorial-skip hidden>Přeskočit</button>
+          <button class="ed-primary" type="button" data-tutorial-confirm hidden>Pokračovat</button>
+          <button class="ed-primary" type="button" data-tutorial-next>Spustit průvodce</button>
+        </div>
+      </aside>
+    </section>
+  </main>
+  <script src="/panacek-editor/game-perf.js?v=terrain-repeat-2"></script><script src="/panacek-editor/scene-art.js?v=qa-light-gate-1"></script><script src="wardrobe.js?v=rope-tools-1"></script>
+  <script src="props.js?v=art-ready-3"></script>
+  <script src="free-play.js?v=camera-stable-3"></script>
+  <script src="/panacek-editor/terrain-sprites.js?v=studio-main-replacement-1"></script><script src="editor-blocks.js?v=approved-art-1"></script>
+  <script src="/panacek-editor/editor-machines.js?v=rope-transit-1"></script><script src="/panacek-editor/editor-weather.js?v=roles-1"></script><script src="editor-model.js?v=rope-transit-1"></script>
+  <script src="editor-help.js?v=rope-transit-1"></script>
+  <script src="editor-background.js?v=art-ready-3"></script>
+  <script src="editor-expansion.js?v=batch-motion-2"></script>
+  <script src="/panacek-editor/editor-visual-effects.js?v=282"></script><script src="/panacek-editor/editor-lighting.js?v=approved-art-1"></script><script src="/panacek-editor/shadow-materials.js?v=perf-1"></script><script src="/panacek-editor/editor-puppet.js?v=rope-transit-1"></script><script src="editor-runtime.js?v=rope-transit-1"></script><script>EditorPuppetV82.prepareFirst().catch(e=>console.warn("Panáček: načítání výchozí postavy",e));</script>
+  <script src="editor-sign.js?v=374"></script>
+  <script src="editor-winter.js?v=52"></script>
+  <script src="/panacek-editor/level-rating.js?v=electric-15"></script><script src="/panacek-editor/completion.js?v=named-workshop-1"></script>
+  <script src="/panacek-editor/hra/game-checkpoints.js?v=4"></script>
+  <script src="/panacek-editor/game-audio.js?v=frost44"></script>
+  <script src="editor-tutorial.js?v=13"></script>
+  <script src="/panacek-editor/hra/first-tutorial-level.js?v=3"></script><script src="/panacek-editor/editor-material-library.js?v=rounded-hill-2"></script><script src="/panacek-editor/editor-workshop.js?v=functional-tools-2"></script><script src="/panacek-editor/hra/game-inventory.js?v=functional-tools-2"></script><script src="/panacek-editor/play-frame.js?v=pacing-1"></script><script src="/panacek-editor/editor-draft-journal.js?v=detached-4"></script><script src="/panacek-editor/editor-motion-migration.js?v=1"></script><script src="discovery.js?v=4"></script><script src="level-editor.js?v=rope-transit-1"></script>
+  <script src="orientation.js?v=315"></script>
+  <script src="prototypes.js?v=seasonal-goals-1"></script>
+<script src="/panacek-editor/game-picker.js?v=381"></script><script src="/panacek-editor/game-keyboard.js?v=1"></script><script defer src="/panacek-editor/ps-workspace-v2.js?v=2"></script><div style="pointer-events:none;position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:99999;background:#19162eee;color:#ffda88;font:12px system-ui;padding:4px;white-space:nowrap">NÁHLED · Jen v zařízení · Vydávání vypnuto</div><script src="pages-backup.js"></script></body>
+</html>

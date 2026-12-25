@@ -1,0 +1,13 @@
+canvas[data-art-loading="true"] { visibility:hidden; }
+[data-art-overlay] {position:absolute;inset:0;z-index:8;display:grid;place-content:center;background:#201b2b;color:#f3dfc5;font:600 16px system-ui,sans-serif;pointer-events:none;text-align:center;padding:16px}
+[data-art-overlay][hidden] {display:none!important}
+[data-art-overlay].scene-art-notice {inset:auto 10px 10px;padding:8px 14px;border:1px solid #806c94;border-radius:8px;font-size:13px;background:#282135e8}
+
+/* In the editor, pending downloads are indicated by a compact spinner. */
+.ed-stage [data-art-overlay]:not(.scene-art-notice),
+.ed-stage [data-art-overlay].scene-art-pending {font-size:0}
+.ed-stage [data-art-overlay].scene-art-pending {inset:8px 8px auto auto;width:26px;height:26px;padding:3px;border-radius:50%;border:0}
+.ed-stage [data-art-overlay]:not(.scene-art-notice)::after,
+.ed-stage [data-art-overlay].scene-art-pending::after {content:"";display:block;width:17px;height:17px;border-radius:50%;border:2px solid #e8cfaa55;border-top-color:#ffdfa7;animation:edArtSpin .9s linear infinite}
+@keyframes edArtSpin {to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ed-stage [data-art-overlay]::after{animation:none!important}}
