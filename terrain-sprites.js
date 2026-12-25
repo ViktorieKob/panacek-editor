@@ -175,7 +175,7 @@ if(typeof window!=="undefined"&&typeof fetch==="function"){
 function editorReplacementImage(id){
  const r=editorTerrainReplacements.get(id);if(!r||typeof Image==="undefined")return null;
  const key=r.version+":"+r.sha256;let image=editorTerrainReplacementCache.get(key);
- if(!image){image=new Image();image.decoding="async";if(typeof window!=="undefined")image.addEventListener("load",()=>window.dispatchEvent(new Event("studio-terrain-art")),{once:true});image.src="/api/studio-runtime-file?version="+encodeURIComponent(r.version)+"&sha256="+r.sha256;if(editorTerrainReplacementCache.size>=64)editorTerrainReplacementCache.delete(editorTerrainReplacementCache.keys().next().value);editorTerrainReplacementCache.set(key,image);}
+ if(!image){image=new Image();image.decoding="async";if(typeof window!=="undefined")image.addEventListener("load",()=>window.dispatchEvent(new Event("studio-terrain-art")),{once:true});image.src="/panacek-grafika/"+r.sha256+".png";if(editorTerrainReplacementCache.size>=64)editorTerrainReplacementCache.delete(editorTerrainReplacementCache.keys().next().value);editorTerrainReplacementCache.set(key,image);}
  if(typeof SceneArt!=="undefined")SceneArt.watch(image);
  return image.complete&&image.naturalWidth===r.width&&image.naturalHeight===r.height?image:null;
 }

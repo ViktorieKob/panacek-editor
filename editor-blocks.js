@@ -365,7 +365,7 @@ function editorStudioArtImage(ref){
   if(!editorStudioArtValid(ref)||typeof Image==="undefined")return null;
   const key=ref.version+":"+ref.sha256;
   let img=editorStudioArtCache.get(key);
-  if(!img){img=new Image();img.decoding="async";img.src="/api/studio-runtime-file?version="+encodeURIComponent(ref.version)+"&sha256="+ref.sha256;
+  if(!img){img=new Image();img.decoding="async";img.src="/panacek-grafika/"+ref.sha256+".png";
     if(editorStudioArtCache.size>=64)editorStudioArtCache.delete(editorStudioArtCache.keys().next().value);
     editorStudioArtCache.set(key,img);}
   return img;

@@ -34,7 +34,7 @@ async function studioRefreshAvailability(onChange,onError){
     if(result.schemaVersion!==1||!/^([a-f0-9]{64})$/.test(result.revision))throw Error("Neplatná revize Studia");
     const entries=studioValidateAvailability(result.entries);
     if(entries.length!==editorCatalog.length)throw Error("Neúplný katalog Studia");
-    const statusChanged=studioAvailabilityStatus!=="Asset Studio · synchronizováno";studioAvailabilityStatus="Asset Studio · synchronizováno";
+    const statusChanged=studioAvailabilityStatus!=="Asset Studio · uložená verze";studioAvailabilityStatus="Asset Studio · uložená verze";
     if(result.revision!==studioAvailabilityRevision){
       studioApplyAvailability(entries,result.revision);try{localStorage.setItem(studioCacheKey,JSON.stringify(result));}catch{}onChange();
     }
@@ -451,16 +451,16 @@ async function studioRefreshCatalog(onChange,onError){
   studioCatalogInFlight=true;
   try{
     if(!studioCatalogRevision){try{const cached=JSON.parse(localStorage.getItem(studioCatalogCacheKey)||"null");if(cached){studioApplyCatalog(cached);onChange();}}catch{}}
-    const response=await fetch("/api/studio-catalog",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(15000)});
+    const response=await fetch("/panacek-editor/catalog-5cff6cf95d8b4f6e.json",{cache:"force-cache",credentials:"same-origin",signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw Error("Studio nedostupné");
     const result=await response.json();studioValidateCatalog(result);
-    const changed=JSON.stringify(result.discoveryMetadata||{})!==JSON.stringify(studioDiscoveryMetadata)||JSON.stringify(result.discoveryIds||[])!==JSON.stringify([...(studioDiscoveryIds||[])])||result.revision!==studioCatalogRevision||studioAvailabilityStatus!=="Asset Studio · synchronizováno";
-    studioApplyCatalog(result);studioAvailabilityStatus="Asset Studio · synchronizováno";
-    try{localStorage.setItem(studioCatalogCacheKey,JSON.stringify(result));}catch{}
+    const changed=JSON.stringify(result.discoveryMetadata||{})!==JSON.stringify(studioDiscoveryMetadata)||JSON.stringify(result.discoveryIds||[])!==JSON.stringify([...(studioDiscoveryIds||[])])||result.revision!==studioCatalogRevision||studioAvailabilityStatus!=="Asset Studio · uložená verze";
+    studioApplyCatalog(result);studioAvailabilityStatus="Asset Studio · uložená verze";
+    
     if(changed)onChange();
     return true;
   }catch{
-    if(!studioCatalogRevision){await studioRefreshAvailability(()=>{if(studioAvailabilityStatus==="Asset Studio · synchronizováno")studioAvailabilityStatus="Asset Studio · pouze dostupnost";onChange();},onError);}
+    if(!studioCatalogRevision){await studioRefreshAvailability(()=>{if(studioAvailabilityStatus==="Asset Studio · uložená verze")studioAvailabilityStatus="Asset Studio · pouze dostupnost";onChange();},onError);}
     else{const msg="Asset Studio nedostupné · poslední známý katalog";if(studioAvailabilityStatus!==msg){studioAvailabilityStatus=msg;onChange();}onError?.();}
   }finally{studioCatalogInFlight=false;}
 }
@@ -1909,7 +1909,7 @@ function setupLevelEditor(section,outfit) {
     if(studioTargets.length){
       const status=document.createElement("p");status.textContent="Asset Studio: nový prvek používá vydanou geometrii. Uložené prvky neměníme automaticky.";inspector.append(status);
       action("Použít vydanou geometrii Studia",()=>{
-        if(!studioCatalogRevision||studioAvailabilityStatus!=="Asset Studio · synchronizováno"){tell("Studio není právě dostupné. Zůstává původní geometrie.");return;}
+        if(!studioCatalogRevision||studioAvailabilityStatus!=="Asset Studio · uložená verze"){tell("Studio není právě dostupné. Zůstává původní geometrie.");return;}
         const revised=studioTargets.map(o=>{const copy=structuredClone(o);delete copy.studioCollisionDisabled;studioSyncBlockCollision(copy,true);studioSyncFunctional(copy);return [o,copy];}).filter(([a,b])=>JSON.stringify(a)!==JSON.stringify(b));
         if(!revised.length){tell("Žádná novější kompatibilní geometrie.");return;}
         checkpoint();for(const [o,copy] of revised){delete o.studioCollisionDisabled;delete o.studioCollision;delete o.studioFunctional;Object.assign(o,copy);}inspect();renderTree();tell("Vydaná geometrie použita na výběr.");
@@ -7222,7 +7222,7 @@ function setupLevelEditor(section,outfit) {
       if(item.studioRow){
         const row=item.studioRow,button=action(row.name,()=>chooseStudioArt(row),grid);button.dataset.catalog=row.id;finderCard(button,studioNoveltyId(item),row.name,entry.row);
         const img=document.createElement("img");img.alt="";img.loading="lazy";img.decoding="async";img.style.cssText="width:100%;height:84px;object-fit:contain";
-        img.src="/api/studio-runtime-file?version="+encodeURIComponent(row.version)+"&sha256="+row.sha256;button.prepend(img);
+        img.src="/panacek-grafika/"+row.sha256+".png";button.prepend(img);
         paletteCaption(button,row);
         if(!tutorialSession)registerNoveltyCard(button,item);
         continue;
@@ -8277,7 +8277,7 @@ function setupLevelEditor(section,outfit) {
         if(pending.pipeLook&&pipeSkinable(o))o.pipeLook=pending.pipeLook;
         if(o.type==="cable")o.tension="stop";
         if(linkedArt)(hasIllustration(o)?applyToolArt:motionApply)(o,linkedArt);
-        if(studioAvailabilityStatus==="Asset Studio · synchronizováno"){studioSyncBlockCollision(o,true);studioSyncFunctional(o);}
+        if(studioAvailabilityStatus==="Asset Studio · uložená verze"){studioSyncBlockCollision(o,true);studioSyncFunctional(o);}
         o.x=place(o,p.x);o.y=place(o,p.y);
         o.name=item.terrainSprite?item.label:item.label+" "+(entities().filter(other=>other.type===o.type).length+1);
         if(linkedArt&&editorFloorMaterials[linkedArt])o.name=studioDisplayName(item)+" · "+editorFloorMaterials[linkedArt][0]+" "+(entities().filter(other=>other.type===o.type).length+1);
