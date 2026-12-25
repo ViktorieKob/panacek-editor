@@ -1,4 +1,46 @@
-import {connect} from '../pages-cloud.mjs?v=studio1'
+"use strict";
+const publishedCatalog=(()=>{
+ const visible=r=>r&&!r.archived&&!r.locked&&!r.hidden&&!r.disabled&&r.enabled!==false&&r.available!==false&&
+   typeof r.id==='string'&&r.id&&!r.id.endsWith('-skin-archive')&&typeof r.name==='string'&&!!r.version&&
+   /^[a-f0-9]{64}$/.test(r.sha256)&&r.width>0&&r.height>0
+ function index(data,stage){
+   if(data.stage!==stage||!Array.isArray(data.artwork)||data.artworkCount!==data.artwork.length)throw Error('catalog')
+   const seen=new Set(),out=new Map()
+   for(const r of data.artwork){
+     if(seen.has(r.id))throw Error('duplicate')
+     seen.add(r.id)
+     if(!visible(r)||r[stage]===false)continue
+     const {paths,...row}=r
+     out.set(r.id,row)
+   }
+   return out
+ }
+ function common(a,b){
+   return [...a.values()].filter(r=>{
+     const t=b.get(r.id)
+     return t&&t.version===r.version&&t.sha256===r.sha256&&t.width===r.width&&t.height===r.height
+   })
+ }
+ async function get(url,cache){
+   const response=await fetch(url,{cache,redirect:'error',credentials:'omit',signal:AbortSignal.timeout(30000)})
+   if(!response.ok)throw Error('download')
+   return response
+ }
+ async function current(stage){
+   const root=stage==='main'?'/panacek-editor/':'/panacek-testeditor/'
+   // Read only the published catalog pointer. Never execute fetched source.
+   const source=await (await get(root+'level-editor.js','no-cache')).text()
+   const refs=[...source.matchAll(/fetch\("(\/panacek-(?:test)?editor\/catalog-([0-9a-f]{16})\.json)"/g)]
+   if(refs.length!==1||!refs[0][1].startsWith(root))throw Error('pointer')
+   const bytes=await (await get(refs[0][1],'force-cache')).arrayBuffer()
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).slice(0,8).map(x=>x.toString(16).padStart(2,'0')).join('')
+   if(hash!==refs[0][2])throw Error('checksum')
+   return index(JSON.parse(new TextDecoder().decode(bytes)),stage)
+ }
+ return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
+})()
+;
+import {connect} from '../pages-cloud.mjs?v=studio2'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -16,8 +58,8 @@ login.onsubmit=async e=>{
  $('msg').textContent='Ověřuji účet…'
  try{
   client=await connect('sb_publishable_rW6Lj-Z98gGednMnbMy1Yg_cPqZT4n6',login.elements.username.value.trim(),pw.value)
-  const [catalog,heads]=await Promise.all([fetch('../catalog-5cff6cf95d8b4f6e.json').then(r=>r.json()),client.studioHeads()])
-  items=catalog.artwork.filter(r=>!r.archived&&!r.locked&&!r.id.endsWith('-skin-archive'))
+  const [catalog,heads]=await Promise.all([publishedCatalog.current('main'),client.studioHeads()])
+  items=[...catalog.values()]
   latest=new Map(heads.map(v=>[v.asset_id,v]))
   options('theme',[...new Set(items.map(r=>r.theme))].sort(),'Všechny sady')
   options('category',discovery.categories,'Všechny sekce')
@@ -35,20 +77,20 @@ addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=t
 function paint(){
  const rows=[]
  for(const original of items){
-  const v=latest.get(original.id)
+  const head=latest.get(original.id),v=head?.original_sha===original.sha256?head:null
   const r=v?{...original,name:v.title,section:v.section,group:v.subgroup,tags:v.tags}:original
   const filter=$('filter').value
   if(filter&&Boolean(v)!==(filter==='draft'))continue
   if($('theme').value&&r.theme!==$('theme').value||$('category').value&&discovery.category(r)!==$('category').value)continue
   if($('q').value&&!discovery.matches(r,$('q').value)&&!discovery.matches(original,$('q').value))continue
-  rows.push({original,r,v})
+  rows.push({original,r,v,head})
  }
  const pages=Math.max(1,Math.ceil(rows.length/24))
  page=Math.min(page,pages-1)
- $('grid').replaceChildren(...rows.slice(page*24,page*24+24).map(({original,r,v})=>{
+ $('grid').replaceChildren(...rows.slice(page*24,page*24+24).map(({original,r,v,head})=>{
   const b=document.createElement('button'),img=new Image(),label=document.createElement('small')
   img.src=photo(r);img.alt='';img.loading='lazy'
-  label.textContent=[r.theme,discovery.group(r),v?'Návrh '+v.revision:''].filter(Boolean).join(' · ')
+  label.textContent=[r.theme,discovery.group(r),v?'Návrh '+v.revision:head?'Změněný obrázek':''].filter(Boolean).join(' · ')
   b.append(img,r.name,label);b.onclick=()=>openItem(original);return b
  }))
  $('count').textContent=rows.length+' z '+items.length+' · Pouze prvky vydané do hlavního editoru'
@@ -69,7 +111,7 @@ function load(v){
  $('note').value=v?.note??''
  $('feedback').textContent=''
 }
-let selected=0
+let selected=0,revision=0,older=0
 $('history').onchange=()=>{
  if(!leave()){$('history').selectedIndex=selected;return}
  selected=$('history').selectedIndex;load(versions[selected]);dirty=selected!==0
@@ -82,11 +124,14 @@ async function openItem(r){
  if($('grid').inert)return
  $('grid').inert=true;$('msg').textContent='Načítám historii…'
  try{
-  versions=await client.studioHistory(r.id)
+  const all=await client.studioHistory(r.id)
+  versions=all.filter(v=>v.original_sha===r.sha256)
+  revision=all[0]?.revision??0
+  older=all.length-versions.length
   active=r
   $('photo').src=photo(r);$('name').textContent=r.name
   $('info').textContent=[r.theme,r.functionalType,r.width+' × '+r.height+' px',r.id,r.version].join(' · ')
-  $('meta').textContent=discovery.tags(r).join(' · ')
+  $('meta').textContent=discovery.tags(r).join(' · ')+(older?' · Verze pro jiné PNG mimo výběr: '+older:'')
   historyList();mode('edit')
  }catch{$('msg').textContent='Historii nelze načíst. Zkus se přihlásit znovu.'}
  finally{$('grid').inert=false}
@@ -99,12 +144,14 @@ $('draft').onsubmit=async e=>{
  const say=s=>$('feedback').textContent=s
  if(!title||!tags.length||tags.length>30)return say('Zadej název a 1 až 30 štítků.')
  if(!discovery.valid({...active,name:title,section,group:subgroup,tags})&&(section!==discovery.category(active)||subgroup!==discovery.group(active)||title!==active.name))return say('Zkontroluj zařazení podle funkce a názvu prvku.')
- const data={asset_id:active.id,original_sha:active.sha256,revision:(versions[0]?.revision??0)+1,title,section,subgroup,tags,note:$('note').value}
+ const data={asset_id:active.id,original_sha:active.sha256,revision:revision+1,title,section,subgroup,tags,note:$('note').value}
  $('edit').inert=true
  try{
+  const catalog=await publishedCatalog.current('main')
+  if(catalog.get(active.id)?.sha256!==active.sha256)return say('Obrázek se změnil nebo byl stažen. Ulož si poznámku bokem a obnov Studio.')
   const [v]=await client.studioSave(data)
   if(v.revision!==data.revision)throw Error()
-  versions.unshift(v);latest.set(active.id,v);historyList();say('Uloženo · soukromá verze '+v.revision)
+  revision=v.revision;versions.unshift(v);latest.set(active.id,v);historyList();say('Uloženo · soukromá verze '+v.revision)
  }catch(err){say(err.message==='HTTP 409'?'Prvek má novější verzi. Zkopíruj si změny a otevři ho znovu.':'Uložení se nepotvrdilo. Zkontroluj připojení a historii.')}
  finally{$('edit').inert=false}
 }
