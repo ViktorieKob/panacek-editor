@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio2'
+import {connect} from '../pages-cloud.mjs?v=studio3'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -156,3 +156,18 @@ $('draft').onsubmit=async e=>{
  finally{$('edit').inert=false}
 }
 mode('login')
+for(const [id,stage] of [['publishTest','test'],['publishMain','main']]){
+ $(id).onclick=async()=>{
+  const say=s=>$('feedback').textContent=s,v=versions[0]
+  if(dirty||selected||!v||v.revision!==revision)return say('Nejdřív ulož aktuální návrh.')
+  if([v.title,...v.tags].some(t=>/[<>"'&]/.test(t))||!discovery.valid({...active,name:v.title,section:v.section,group:v.subgroup,tags:v.tags}))return say('Zkontroluj zařazení a odstraň speciální znaky z názvu a štítků.')
+  if(!confirm([stage==='test'?'Zveřejnit v testovacím editoru?':'Je návrh ověřený v testu a připravený ke zveřejnění v editoru a galerii?',v.title,v.section+' › '+v.subgroup,v.tags.join(', ')].join('\n')))return
+  $('edit').inert=true
+  try{
+   if(!(await publishedCatalog.load()).some(r=>r.id===active.id&&r.sha256===v.original_sha))return say('Obrázek není shodný v obou editorech.')
+   await client.publish({p_stage:stage,p_id:active.id,p_revision:v.revision,p_sha:v.original_sha})
+   say(stage==='test'?'Vydáno do testu. Obnov testovací editor a ověř změny.':'Vydáno. Obnov editor a galerii.')
+  }catch{say('Vydání se nepotvrdilo. Ověř poslední návrh, připojení a vydání stejné verze do testu.')}
+  finally{$('edit').inert=false}
+ }
+}

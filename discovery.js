@@ -108,7 +108,7 @@ const categories=Object.keys(index)
 const groups=s=>Object.hasOwn(index,s)?Object.keys(index[s]):[]
 const lookup=new Map()
 for(const s of categories)for(const g of groups(s))for(const id of index[s][g].split(" "))if(id)lookup.set(id,[s,g])
-function identify(r){
+function identify(r){if(r.publishedLabel&&groups(r.section).includes(r.group))return [r.section,r.group];
  const id=String(r.id||r.key||"")
  if(id.startsWith("goal:")||r.type==="goal")return ["Cíle a postup","Cíle levelu"]
  if(id.startsWith("painted:")&&r.shape&&lookup.has(r.baseId))return lookup.get(r.baseId)
