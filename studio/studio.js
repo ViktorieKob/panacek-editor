@@ -10,7 +10,7 @@ const publishedCatalog=(()=>{
      if(seen.has(r.id))throw Error('duplicate')
      seen.add(r.id)
      if(!visible(r)||r[stage]===false)continue
-     const {paths,...row}=r
+     const row=r
      out.set(r.id,row)
    }
    return out
@@ -172,7 +172,7 @@ for(const [id,stage] of [['publishTest','test'],['publishMain','main']]){
  }
 }
 let preview
-function clearPreview(){
+function clearPreview(){clearContour()
  $('pngDownload').hidden=true
  $('pngDownload').removeAttribute('href')
  if(preview)URL.revokeObjectURL(preview)
@@ -259,7 +259,7 @@ async function listPng(){
    $('pngDownload').hidden=false
    $('pngPreview').src=preview
    $('pngPreview').hidden=false
-   return 'Soukromý náhled · '+info.quality
+   return 'Soukromý náhled · '+info.quality+await compareContour()
   })
   move.onclick=()=>pngRun(async()=>{
    const result=await client.png(source,archived,row.digest,'PATCH',{archived:!archived})
@@ -378,5 +378,79 @@ $('outsideOpen').onclick=async()=>{
   $('outsideRows').inert=false
   say('Prvky mimo katalog: '+groups.size)
  }catch{if(run===outsideRun)say('Přehled nelze načíst. Zkontroluj přihlášení.')}
+}
+function contourPath(paths,w,h){
+ if(!Array.isArray(paths)||!paths.length||paths.length>32)throw Error()
+ const path=new Path2D()
+ let count=0
+ for(const ring of paths){
+  if(!Array.isArray(ring)||ring.length<3||(count+=ring.length)>512)throw Error()
+  ring.forEach((point,i)=>{
+   if(!Array.isArray(point)||point.length!==2||!point.every(n=>Number.isFinite(n)&&n>=0&&n<=1))throw Error()
+   const [x,y]=point
+   if(i)path.lineTo(x*w,y*h)
+   else path.moveTo(x*w,y*h)
+  })
+  path.closePath()
+ }
+ return path
+}
+function contourReport(image,base){
+ const scale=Math.min(1,768/Math.max(base.width,base.height))
+ const w=Math.max(1,Math.round(base.width*scale)),h=Math.max(1,Math.round(base.height*scale))
+ const path=contourPath(base.paths,w,h)
+ const canvas=$('shapeCanvas')
+ canvas.width=w;canvas.height=h
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})
+ ctx.fillStyle='white'
+ ctx.fill(path,'evenodd')
+ const mask=ctx.getImageData(0,0,w,h).data
+ ctx.clearRect(0,0,w,h)
+ ctx.drawImage(image,0,0,w,h)
+ const pixels=ctx.getImageData(0,0,w,h)
+ let inside=0,outside=0,empty=0,solid=0
+ for(let i=3;i<mask.length;i+=4){
+  const art=pixels.data[i]>=128,hit=mask[i]>=128
+  if(hit)inside++
+  if(art)solid++
+  if(hit===art)continue
+  if(hit)empty++
+  else outside++
+  pixels.data.set(hit?[255,89,132,214]:[255,194,70,230],i-3)
+ }
+ if(!inside)throw Error()
+ if($('shapeDiff').checked)ctx.putImageData(pixels,0,0)
+ ctx.lineWidth=3;ctx.strokeStyle='#101328';ctx.stroke(path)
+ ctx.lineWidth=1.5;ctx.strokeStyle='#69ffeb';ctx.stroke(path)
+ const pct=(n,d)=>d?(100*n/d).toLocaleString('cs',{maximumFractionDigits:1})+' %':'–'
+ return 'Mimo obrys: '+pct(outside,solid)+' obrázku · Prázdné uvnitř: '+pct(empty,inside)+' obrysu'
+}
+function clearContour(){
+ $('shapePanel').hidden=true
+ $('shapeCanvas').width=0
+ $('shapeDiff').checked=true
+ $('shapeBase').checked=false
+ $('shapeText').textContent=''
+ $('shapeBase').onchange=$('shapeDiff').onchange=null
+}
+async function compareContour(){
+ clearContour()
+ const image=$('pngPreview'),original=$('photo')
+ try{
+  await image.decode()
+  const draw=()=>{
+   const source=$('shapeBase').checked?original:image
+   $('shapeText').textContent=($('shapeBase').checked?'Vydaný obrázek · ':'Návrh · ')+contourReport(source,active)
+  }
+  $('shapeBase').disabled=true
+  draw()
+  $('shapePanel').hidden=false
+  $('shapeBase').onchange=$('shapeDiff').onchange=draw
+  original.decode().then(()=>{if($('shapeBase').onchange===draw&&original.complete&&original.naturalWidth===active.width&&original.naturalHeight===active.height)$('shapeBase').disabled=false}).catch(()=>{})
+  return ''
+ }catch{
+  clearContour()
+  return ' · Porovnání obrysu není dostupné.'
+ }
 }
 
