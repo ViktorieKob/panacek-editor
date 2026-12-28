@@ -196,6 +196,36 @@ function hex(bytes){
  for(let i=0;i<bytes.length;i+=8192)s+=Array.from(bytes.subarray(i,i+8192),n=>table[n]).join('')
  return s
 }
+async function checkCompatibility(key,base,receipt,paths){
+ const [main,test]=await Promise.all(['main','test'].map(stage=>publishedCatalog.current(stage)))
+ for(const map of [main,test]){
+  const row=map.get(key.asset_id)
+  if(!row||row.sha256!==key.original_sha||row.type!=='block'||!row.functionalType||
+    ['width','height','type','version','functionalType','carryEnabled','menuSection','category','subcategory'].some(k=>row[k]!==base[k])||
+    JSON.stringify(row.paths)!==JSON.stringify(base.paths))throw Error('catalog')
+ }
+ const engines=['panacek-hra','panacek-editor','panacek-testeditor']
+ await Promise.all(engines.map(async root=>{
+  const response=await fetch('/'+root+'/editor-blocks.js',{cache:'no-cache',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
+  if(!response.ok)throw Error('engine')
+  const source=await response.text()
+  const slice=(a,b)=>{
+   const start=source.indexOf(a),end=source.indexOf(b,start)
+   if(start<0||end<=start)throw Error('engine')
+   return source.slice(start,end)
+  }
+  const code=slice('function editorStudioArtValid','function editorStudioArtImage')+slice('function editorStudioArtGeometry','// Cache exact world coordinates')
+  if(hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code))))!=='ea21673532d3b1a7fc9f081cdc14ab58c41be796f318bc022a776247e35f1c1c')throw Error('engine')
+ }))
+ const fresh={}
+ const blob=await readyPng(client,key,paths,main.get(key.asset_id),test.get(key.asset_id),base,fresh)
+ if(!fresh.staged_at||fresh.staged_at!==receipt.staged_at)throw Error('stale')
+ const bitmap=await createImageBitmap(blob)
+ try{
+  if(bitmap.width!==base.width||bitmap.height!==base.height)throw Error('size')
+ }finally{bitmap.close()}
+}
+
 async function readyPng(client,key,paths,main,test,active,receipt){
  for(const row of [main,test,active]){
   if(!row||row.id!==key.asset_id||row.sha256!==key.original_sha||
@@ -695,6 +725,23 @@ async function editPoints(row){
        try{
         await client.motion({...exact,...receipt,model:'block-v1'})
         save.textContent='Pohybová zkouška uložena'
+        const verify=document.createElement('button')
+        verify.type='button'
+        verify.textContent='Ověřit kompatibilitu bloku'
+        verify.onclick=async()=>{
+         if(!frame.isConnected||pointsDirty||selected!==0)return
+         verify.disabled=true
+         verify.textContent='Kontroluji oba katalogy a hru…'
+         try{
+          await checkCompatibility(exact,active,receipt,paths)
+          verify.textContent='Rozměry, katalogy a výpočet obrysu souhlasí · nevydáno'
+         }catch(error){
+          verify.disabled=false
+          verify.textContent=({size:'Rozměry PNG se liší',engine:'Výpočet obrysu nelze potvrdit',catalog:'Katalogy se liší'})[error.message]||'Ověření selhalo'
+          verify.textContent+=' · zkusit znovu'
+         }
+        }
+        if(frame.isConnected)$('probe').append(verify)
        }catch{save.textContent='Výsledek nelze ověřit. Načti přípravu znovu.'}
       }
       $('probe').append(save)
