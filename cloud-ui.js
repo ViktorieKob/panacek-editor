@@ -1,4 +1,4 @@
-import {connect} from './pages-cloud.mjs?v=4'
+import {connect} from './pages-cloud.mjs?v=fromtest1'
 const key='sb_publishable_rW6Lj-Z98gGednMnbMy1Yg_cPqZT4n6'
 const el=id=>document.getElementById(id)
 const prefix='panacek-editor-v1:'
@@ -61,6 +61,9 @@ async function restore(sync){
   message('Kopie byla obnovena do zařízení.')
 }
 bind('logout','click',async()=>{
+  tests.clear()
+  el('tests').replaceChildren()
+  el('tests').hidden=el('tests-copy').hidden=true
   try{await client.logout();message('Odhlášeno')}
   finally{
     for(const timer of waiting.values())clearTimeout(timer)
@@ -178,4 +181,26 @@ async function changeMap(remove){
 }
 bind('publish','click',()=>changeMap(false))
 bind('withdraw','click',()=>changeMap(true))
+const tests=new Map()
+bind('tests-list','click',async()=>{
+ const rows=await client.testList()
+ tests.clear()
+ for(const r of rows)tests.set(r.id,r.revision)
+ fill('tests',rows)
+ el('tests').hidden=el('tests-copy').hidden=!rows.length
+ message(rows.length?'Vyber zálohu pro místní kopii.':'Nemáš testovací zálohy.')
+})
+bind('tests-copy','click',async()=>{
+ const source=el('tests').value
+ const row=await client.testRead(source,tests.get(source))
+ if(!row)return message('Záloha se změnila. Načti seznam znovu.')
+ if(!confirm('Převést „'+row.name+'“ na nový místní level hlavního editoru? Testovací záloha zůstane zachovaná. Nic se nevydá.'))return message('Zrušeno.')
+ const id=crypto.randomUUID()
+ const name=row.name.slice(0,88)+' (z testu)'
+ localStorage.setItem(prefix+id,JSON.stringify({id,name,category:'live',level:{...row.level,category:'live'},revision:1,updated_at:new Date().toISOString()}))
+ reloadLocal()
+ el('local').value=id
+ el('remote').selectedIndex=-1
+ message('Vytvořena místní kopie. Zkontroluj ji v Levelech. Pro vydání vytvoř samostatnou zálohu.')
+})
 

@@ -20,7 +20,16 @@ export async function connect(key,email,password){
   }
   return {
     uid:auth.user.id,
-    publish:body=>call('/rest/v1/rpc/publish_studio','POST',body),studioHeads:()=>call('/rest/v1/studio_latest?select=asset_id,original_sha,title,tags,section,subgroup,revision'),
+    publish:body=>call('/rest/v1/rpc/publish_studio','POST',body),testList:()=>call('/rest/v1/pilot_levels'+filter+'&stage=eq.test&select=id,name,revision,updated_at&order=updated_at.desc'),
+    async testRead(id,rev){
+      if(!Number.isInteger(rev))throw Error()
+      const [row]=await call('/rest/v1/pilot_levels'+where(id)+'&stage=eq.test&revision=eq.'+rev+'&select=id,name,revision,level_json')
+      if(!row||row.id!==id||row.revision!==rev)return null
+      const level=JSON.parse(row.level_json)
+      if(level.category!=='test'||!Array.isArray(level.blocks)||!Array.isArray(level.objects))throw Error()
+      return {name:row.name,level}
+    },
+    studioHeads:()=>call('/rest/v1/studio_latest?select=asset_id,original_sha,title,tags,section,subgroup,revision'),
     studioHistory:id=>call('/rest/v1/studio_versions?select=asset_id,title,tags,section,subgroup,note,revision,created_at,original_sha&asset_id=eq.'+encodeURIComponent(id)+'&order=revision.desc'),
     studioSave:body=>call('/rest/v1/studio_versions','POST',body),
     mapList:()=>call('/rest/v1/map_releases?select=world,slot,name,level_id'),
