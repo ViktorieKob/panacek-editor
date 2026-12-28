@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio13'
+import {connect} from '../pages-cloud.mjs?v=studio14'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -196,6 +196,26 @@ function hex(bytes){
  for(let i=0;i<bytes.length;i+=8192)s+=Array.from(bytes.subarray(i,i+8192),n=>table[n]).join('')
  return s
 }
+async function readyPng(client,key,paths,main,test,active){
+ for(const row of [main,test,active]){
+  if(!row||row.id!==key.asset_id||row.sha256!==key.original_sha||
+    row.type!==active.type||row.version!==active.version||
+    row.width!==active.width||row.height!==active.height)throw Error()
+ }
+ const rows=await client.ready(key)
+ if(rows.length!==1)throw Error()
+ const file=rows[0]
+ if(!Object.keys(key).every(k=>file[k]===key[k])||
+   JSON.stringify(file.paths)!==JSON.stringify(paths))throw Error()
+ const raw=file.image.slice(2)
+ if(!file.image.startsWith('\\x')||raw.length>8388608||raw.length%2||!/^[0-9a-f]+$/i.test(raw))throw Error()
+ const bytes=new Uint8Array(raw.length/2)
+ for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(raw.slice(2*i,2*i+2),16)
+ const info=await inspectPng(bytes,active)
+ if(!info.visible||info.digest!==key.digest)throw Error()
+ return info.blob
+}
+
 async function inspectPng(bytes,base=active){
  if(bytes.length>4194304||bytes.length<33||hex(bytes.slice(0,16))!=='89504e470d0a1a0a0000000d49484452')throw Error()
  const view=new DataView(bytes.buffer)
@@ -602,13 +622,18 @@ async function editPoints(row){
     $('probe').replaceChildren(frame)
     try{
      await loaded
-     const bitmap=await createImageBitmap($('pngPreview'))
+     const input=probe==='ready'?await readyPng(client,{...key,revision:history[0].revision},paths,current,test,active):$('pngPreview')
+     const bitmap=await createImageBitmap(input)
      try{
       frame.contentWindow.previewShape({id:key.asset_id,type:test.type,version:'private-'+history[0].revision,sha256:key.digest,width:bitmap.width,height:bitmap.height,paths:structuredClone(paths)},bitmap)
      }catch(e){bitmap.close();throw e}
      const exact={...key,revision:history[0].revision}
      const button=document.createElement('button')
      button.type='button'
+     const run=document.createElement('button')
+     run.type='button'
+     run.textContent='Načíst připravenou verzi do testeditoru'
+     run.onclick=()=>check('ready')
      const stage=document.createElement('button')
      stage.type='button'
      let staged=false,approved=false
@@ -617,6 +642,7 @@ async function editPoints(row){
       const rows=await client.stage({asset_id:exact.asset_id})
       const prior=rows[0]
       staged=!!prior
+      run.hidden=!approved||!prior||!Object.keys(exact).every(k=>prior[k]===exact[k])
       stage.hidden=!approved&&!staged
       stage.textContent=staged?'Odebrat z přípravy · verze '+prior.revision:'Připravit soukromě pro test'
       stage.onclick=async()=>{
@@ -652,9 +678,9 @@ async function editPoints(row){
       }catch{button.remove();say('Stav nelze ověřit. Otevři zkoušku znovu.')}
       finally{button.disabled=false}
      }
-     $('probe').append(button,stage)
+     $('probe').append(button,stage,run)
      frame.scrollIntoView({block:'nearest'})
-     return say('Soukromá zkouška obrysu · verze '+history[0].revision+'. Bez zápisu do levelu.')
+     return say((probe==='ready'?'Načteno z přípravy · verze ':'Soukromá zkouška obrysu · verze ')+history[0].revision+'. Bez zápisu do levelu.')
     }catch{frame.remove();return say('Testovací editor nemohl náhled otevřít.')}
    }
    say('Kontrola verze '+history[0].revision+' prošla. Zbývá ověřit chování ve hře. Nic se nevydalo.')
