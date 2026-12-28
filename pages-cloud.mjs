@@ -42,6 +42,13 @@ export async function connect(key,email,password){
       if(!(await call(url+'?'+q)).length)await call(url+'?select=revision','POST',body)
       if((await call(url+'?'+q)).length!==1)throw Error()
     },
+    candidate:async key=>{
+      const fields=['asset_id','original_sha','digest','revision','staged_at']
+      const q=new URLSearchParams({select:fields.join(',')})
+      for(const k of fields)q.set(k,'eq.'+key[k])
+      const rows=await call('/rest/v1/studio_block_candidates?'+q)
+      if(rows.length!==1||fields.some(k=>rows[0][k]!==key[k]))throw Error('candidate')
+    },
     ready:key=>{
       const q=new URLSearchParams({select:'asset_id,original_sha,digest,revision,staged_at,image,paths'})
       for(const k of ['asset_id','original_sha','digest','revision'])q.set(k,'eq.'+key[k])

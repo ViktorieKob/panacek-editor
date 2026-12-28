@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio15'
+import {connect} from '../pages-cloud.mjs?v=studio16'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -734,10 +734,11 @@ async function editPoints(row){
          verify.textContent='Kontroluji oba katalogy a hru…'
          try{
           await checkCompatibility(exact,active,receipt,paths)
-          verify.textContent='Rozměry, katalogy a výpočet obrysu souhlasí · nevydáno'
+          await client.candidate({...exact,...receipt})
+          verify.textContent='Server potvrdil otestovanou verzi · nevydáno'
          }catch(error){
           verify.disabled=false
-          verify.textContent=({size:'Rozměry PNG se liší',engine:'Výpočet obrysu nelze potvrdit',catalog:'Katalogy se liší'})[error.message]||'Ověření selhalo'
+          verify.textContent=({candidate:'Server nepotvrdil tuto přípravu',size:'Rozměry PNG se liší',engine:'Výpočet obrysu nelze potvrdit',catalog:'Katalogy se liší'})[error.message]||'Ověření selhalo'
           verify.textContent+=' · zkusit znovu'
          }
         }
