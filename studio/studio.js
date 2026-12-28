@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio12'
+import {connect} from '../pages-cloud.mjs?v=studio13'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -609,9 +609,27 @@ async function editPoints(row){
      const exact={...key,revision:history[0].revision}
      const button=document.createElement('button')
      button.type='button'
-     let approved=false
+     const stage=document.createElement('button')
+     stage.type='button'
+     let staged=false,approved=false
      async function refreshReview(){
       approved=(await client.review(exact)).some(r=>r.revision===exact.revision)
+      const rows=await client.stage({asset_id:exact.asset_id})
+      const prior=rows[0]
+      staged=!!prior
+      stage.hidden=!approved&&!staged
+      stage.textContent=staged?'Odebrat z přípravy · verze '+prior.revision:'Připravit soukromě pro test'
+      stage.onclick=async()=>{
+       if(!frame.isConnected||pointsDirty||selected!==0||button.disabled||stage.disabled)return
+       stage.disabled=button.disabled=true
+       try{
+        const result=await client.stage(staged?prior:exact,staged?'DELETE':'POST')
+        if(result.length!==1)throw Error()
+        await refreshReview()
+        say(staged?'Připraveno soukromě pro test. Nic se nevydalo.':'Odebráno z přípravy.')
+       }catch{stage.remove();say('Přípravu nelze ověřit. Otevři zkoušku znovu.')}
+       finally{stage.disabled=button.disabled=false}
+      }
       button.textContent=(approved?'Odvolat potvrzení':'Potvrdit kontrolu')+' · verze '+exact.revision
      }
      await refreshReview()
@@ -634,7 +652,7 @@ async function editPoints(row){
       }catch{button.remove();say('Stav nelze ověřit. Otevři zkoušku znovu.')}
       finally{button.disabled=false}
      }
-     $('probe').append(button)
+     $('probe').append(button,stage)
      frame.scrollIntoView({block:'nearest'})
      return say('Soukromá zkouška obrysu · verze '+history[0].revision+'. Bez zápisu do levelu.')
     }catch{frame.remove();return say('Testovací editor nemohl náhled otevřít.')}

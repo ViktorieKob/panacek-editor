@@ -35,6 +35,11 @@ export async function connect(key,email,password){
       if(method!=='POST')for(const [k,v] of Object.entries(key))q.set(k,'eq.'+v)
       return call('/rest/v1/studio_reviews?'+q,method,method==='POST'?key:undefined)
     },
+    stage:(key,method='GET')=>{ key={...key};
+      const q=new URLSearchParams({select:'asset_id,original_sha,digest,revision'})
+      if(method==='GET')delete key.revision; if(method!=='POST')for(const [k,v] of Object.entries(key))q.set(k,'eq.'+v)
+      return call('/rest/v1/studio_stage?'+q,method,method==='POST'?key:undefined)
+    },
     shapes:(key,body)=>{
       if(body)return call('/rest/v1/studio_shapes?select=revision','POST',body)
       const q=new URLSearchParams({select:'revision,paths',order:'revision.desc'})
