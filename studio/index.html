@@ -16,10 +16,10 @@
 <p>Vydaný obrázek zůstane beze změny. PNG do 4 MiB, nejvýše 4096 × 4096 px. Společný limit návrhů včetně archivu je 64 MiB.</p>
 <input type="file" accept="image/png" id="pngFile" aria-label="Vybrat PNG">
 <button id="pngUpload">Uložit soukromé PNG</button>
-<label><input type="checkbox" id="pngArchive"> Zobrazit archiv návrhů</label>
-<p role="status" id="pngStatus"></p><img id="pngPreview" alt="Soukromý náhled" hidden><div id="pngList"></div></details></article>
+<label><input type="checkbox" id="pngOlder"> Návrhy ke starším obrázkům</label><label><input type="checkbox" id="pngArchive"> Zobrazit archiv návrhů</label>
+<p role="status" id="pngStatus"></p><img id="pngPreview" alt="Soukromý náhled" hidden><a id="pngDownload" hidden style="color:#ffd777">Stáhnout soukromé PNG</a><div id="pngList"></div></details></article>
 <form id="draft"><label>Název<input required id="title" maxlength="100"></label><label>Sekce<select id="section" required></select></label><label>Podskupina<select id="group" required></select></label>
 <label>Štítky oddělené čárkou<textarea required id="tags" rows="3"></textarea></label>
 <label>Soukromá poznámka<textarea id="note" rows="3" maxlength="1500"></textarea></label>
 <button type="submit" id="save">Uložit návrh</button><p>Vydáním zveřejníš název, zařazení a štítky. Poznámka zůstane soukromá.</p><button type="button" id="publishTest">Vydat do testu</button> <button type="button" id="publishMain">Schválit pro editor a galerii</button><output role="status" id="feedback"></output></form></section>
-<script src="../discovery.js?v=labels1"></script><script type="module" src="studio.js?v=4"></script></html>
+<script src="../discovery.js?v=labels1"></script><script type="module" src="studio.js?v=5"></script></html>

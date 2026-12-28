@@ -29,11 +29,11 @@ export async function connect(key,email,password){
       if(level.category!=='test'||!Array.isArray(level.blocks)||!Array.isArray(level.objects))throw Error()
       return {name:row.name,level}
     },
-    png:(r,archived,digest,method='GET',body)=>{
-      const q=new URLSearchParams({select:method==='GET'&&digest?'image':'digest,created_at'})
+    png:(r,archived,digest,method='GET',body,older=false)=>{
+      const q=new URLSearchParams({select:method==='GET'&&digest?'image':'digest,created_at,original_sha'})
       if(method!=='POST'){
         q.set('asset_id','eq.'+r.id)
-        q.set('original_sha','eq.'+r.sha256)
+        q.set('original_sha',(older?'neq.':'eq.')+r.sha256)
         q.set('archived','eq.'+archived)
         if(digest)q.set('digest','eq.'+digest)
         if(method==='GET')q.set('order','created_at.desc')

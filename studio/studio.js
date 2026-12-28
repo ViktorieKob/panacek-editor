@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio4'
+import {connect} from '../pages-cloud.mjs?v=studio5'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -172,11 +172,18 @@ for(const [id,stage] of [['publishTest','test'],['publishMain','main']]){
  }
 }
 let preview
-function resetPng(){
+function clearPreview(){
+ $('pngDownload').hidden=true
+ $('pngDownload').removeAttribute('href')
  if(preview)URL.revokeObjectURL(preview)
  preview=null
  $('pngPreview').removeAttribute('src')
  $('pngPreview').hidden=true
+}
+function resetPng(){
+ clearPreview()
+ $('pngOlder').checked=false
+ $('pngFile').disabled=$('pngUpload').disabled=false
  $('pngFile').value=''
  $('pngList').replaceChildren()
  $('pngStatus').textContent=''
@@ -196,8 +203,24 @@ async function inspectPng(bytes){
  const blob=new Blob([bytes],{type:'image/png'})
  const img=await createImageBitmap(blob)
  const size=img.width+' × '+img.height
+ const canvas=document.createElement('canvas')
+ canvas.width=img.width
+ canvas.height=img.height
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})
+ ctx.drawImage(img,0,0)
  img.close()
- return {blob,size,digest:hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))}
+ let visible=false,clear=false
+ for(let y=0;y<canvas.height&&!(visible&&clear);y+=64){
+  const pixels=ctx.getImageData(0,y,canvas.width,Math.min(64,canvas.height-y)).data
+  for(let i=3;i<pixels.length;i+=4){
+   if(pixels[i])visible=true
+   if(!pixels[i])clear=true
+  }
+ }
+ const quality=[size+' px',!visible?'zcela průhledné':clear?'obsahuje průhledné pozadí':'bez zcela průhledných pixelů',
+  canvas.width===active.width&&canvas.height===active.height?'stejné rozměry':'jiné rozměry než vydané PNG'].join(' · ')
+ canvas.width=canvas.height=0
+ return {blob,size,quality,visible,digest:hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))}
 }
 async function pngRun(action){
  const say=s=>$('pngStatus').textContent=s
@@ -208,19 +231,22 @@ async function pngRun(action){
  finally{$('edit').inert=false}
 }
 async function listPng(){
- if(preview)URL.revokeObjectURL(preview)
- $('pngPreview').hidden=true
+ clearPreview()
+ const olderBase=$('pngOlder').checked
+ $('pngFile').disabled=$('pngUpload').disabled=olderBase
  const archived=$('pngArchive').checked
  const list=$('pngList')
  list.replaceChildren()
- const rows=await client.png(active,archived)
+ const rows=await client.png(active,archived,null,'GET',undefined,olderBase)
  for(const row of rows){
+  if(!/^[a-f0-9]{64}$/.test(row.original_sha)||(row.original_sha!==active.sha256)!==olderBase)throw Error()
+  const source={id:active.id,sha256:row.original_sha}
   const box=document.createElement('p')
   const show=document.createElement('button'),move=document.createElement('button')
   show.textContent='Náhled · '+new Date(row.created_at).toLocaleString('cs')+' · '+row.digest.slice(0,8)
   move.textContent=archived?'Obnovit':'Archivovat'
   show.onclick=()=>pngRun(async()=>{
-   const [file]=await client.png(active,archived,row.digest)
+   const [file]=await client.png(source,archived,row.digest)
    const raw=file.image.slice(2)
    const bytes=new Uint8Array(raw.length/2)
    for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(raw.slice(2*i,2*i+2),16)
@@ -228,34 +254,39 @@ async function listPng(){
    if(info.digest!==row.digest)throw Error()
    if(preview)URL.revokeObjectURL(preview)
    preview=URL.createObjectURL(info.blob)
+   $('pngDownload').href=preview
+   $('pngDownload').download=row.digest+'.png'
+   $('pngDownload').hidden=false
    $('pngPreview').src=preview
    $('pngPreview').hidden=false
-   return 'Soukromý náhled · '+info.size+' px'
+   return 'Soukromý náhled · '+info.quality
   })
   move.onclick=()=>pngRun(async()=>{
-   const result=await client.png(active,archived,row.digest,'PATCH',{archived:!archived})
+   const result=await client.png(source,archived,row.digest,'PATCH',{archived:!archived})
    if(result.length!==1)throw Error()
    await listPng()
    return archived?'Návrh obnoven.':'Návrh uložen do archivu.'
   })
+  if(olderBase)box.append('Starší základ · '+source.sha256.slice(0,12)+' ')
   box.append(show,move)
   list.append(box)
  }
  return rows.length?'Počet verzí: '+rows.length:'Zatím žádné verze.'
 }
 $('pngPanel').ontoggle=()=>{if($('pngPanel').open)pngRun(listPng)}
-$('pngArchive').onchange=()=>pngRun(listPng)
+$('pngOlder').onchange=$('pngArchive').onchange=()=>pngRun(listPng)
 $('pngUpload').onclick=()=>pngRun(async()=>{
  const file=$('pngFile').files[0]
  if(!file||file.size>4194304)return 'Vyber PNG do 4 MiB.'
  const bytes=new Uint8Array(await file.arrayBuffer())
  const info=await inspectPng(bytes)
+ if(!info.visible)return 'Obrázek je zcela průhledný.'
  if(info.digest===active.sha256)return 'Shodné s vydaným obrázkem.'
  const [row]=await client.png(active,false,null,'POST',{asset_id:active.id,original_sha:active.sha256,image:'\\x'+hex(bytes)})
  if(row.digest!==info.digest)throw Error()
  $('pngArchive').checked=false
  $('pngFile').value=''
  await listPng()
- return 'Soukromá verze uložena · '+info.size+' px'
+ return 'Soukromá verze uložena · '+info.quality
 })
 
