@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio16'
+import {connect} from '../pages-cloud.mjs?v=studio17'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -735,7 +735,24 @@ async function editPoints(row){
          try{
           await checkCompatibility(exact,active,receipt,paths)
           await client.candidate({...exact,...receipt})
-          verify.textContent='Server potvrdil otestovanou verzi · nevydáno'
+          const target={...exact,...receipt}
+          const list=await client.edition({asset_id:exact.asset_id})
+          if(list.length>1||!frame.isConnected)throw Error()
+          const prior=list[0]
+          verify.textContent=prior?'Stáhnout z testu · verze '+prior.revision:'Vydat soukromě do testu'
+          verify.disabled=false
+          verify.onclick=async()=>{
+           if(verify.disabled||!frame.isConnected||pointsDirty||selected!==0)return
+           verify.disabled=true
+           try{
+            if(!prior)await checkCompatibility(exact,active,receipt,paths)
+            if(!frame.isConnected||pointsDirty||selected!==0)return
+            const rows=await client.edition(prior?{asset_id:exact.asset_id,edition:prior.edition}:target,prior?'DELETE':'POST')
+            if(rows.length!==1)throw Error()
+            verify.textContent=prior?'Staženo z testu':'Vydáno · testeditor → Zálohy'
+           }catch{verify.textContent='Stav nelze potvrdit. Načti přípravu znovu.'}
+          }
+
          }catch(error){
           verify.disabled=false
           verify.textContent=({candidate:'Server nepotvrdil tuto přípravu',size:'Rozměry PNG se liší',engine:'Výpočet obrysu nelze potvrdit',catalog:'Katalogy se liší'})[error.message]||'Ověření selhalo'

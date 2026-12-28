@@ -42,6 +42,11 @@ export async function connect(key,email,password){
       if(!(await call(url+'?'+q)).length)await call(url+'?select=revision','POST',body)
       if((await call(url+'?'+q)).length!==1)throw Error()
     },
+    edition:(key,method='GET')=>{
+      const q=new URLSearchParams({select:'edition,revision,digest,original_sha,staged_at'})
+      if(method!=='POST')for(const [k,v] of Object.entries(key))q.set(k,'eq.'+v)
+      return call('/rest/v1/studio_test_editions?'+q,method,method==='POST'?key:undefined)
+    },
     candidate:async key=>{
       const fields=['asset_id','original_sha','digest','revision','staged_at']
       const q=new URLSearchParams({select:fields.join(',')})
