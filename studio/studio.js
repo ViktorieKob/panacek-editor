@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio6'
+import {connect} from '../pages-cloud.mjs?v=studio8'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -259,6 +259,13 @@ async function listPng(){
    $('pngDownload').hidden=false
    $('pngPreview').src=preview
    $('pngPreview').hidden=false
+   $('pointOpen').hidden=archived||olderBase
+   $('pointOpen').onclick=async()=>{
+    $('pointOpen').disabled=true
+    $('edit').inert=true
+    try{await editPoints(row)}catch{$('pngStatus').textContent='Historii obrysů nelze načíst.'}
+    finally{$('pointOpen').disabled=false;$('edit').inert=false}
+   }
    return 'Soukromý náhled · '+info.quality+await compareContour()
   })
   move.onclick=()=>pngRun(async()=>{
@@ -452,5 +459,92 @@ async function compareContour(){
   clearContour()
   return ' · Porovnání obrysu není dostupné.'
  }
+}
+let pointsDirty=false
+addEventListener('beforeunload',e=>{if(pointsDirty){e.preventDefault();e.returnValue=true}})
+async function editPoints(row){
+ const dialog=$('pointDialog'),canvas=$('points'),ctx=canvas.getContext('2d')
+ const say=text=>$('pointMsg').textContent=text
+ const key={asset_id:active.id,original_sha:active.sha256,digest:row.digest}
+ const history=await client.shapes(key)
+ const revision=(history[0]?.revision||0)+1
+ const w=canvas.width=$('shapeCanvas').width,h=canvas.height=$('shapeCanvas').height
+ let paths,ring,index,drag,selected=0
+ const undo=[]
+ const current=()=>paths[ring][index]
+ const changes=()=>!pointsDirty||confirm('Zahodit neuložené úpravy obrysu?')
+ function draw(){
+  ctx.clearRect(0,0,w,h)
+  ctx.drawImage($('pngPreview'),0,0,w,h)
+  ctx.lineWidth=2;ctx.strokeStyle='#58ffdc';ctx.stroke(contourPath(paths,w,h))
+  const radius=5*w/Math.max(1,canvas.getBoundingClientRect().width)
+  for(const path of paths)for(const p of path){
+   ctx.beginPath();ctx.arc(p[0]*w,p[1]*h,radius,0,2*Math.PI);ctx.fillStyle='#192531';ctx.fill();ctx.stroke()
+  }
+  const [x,y]=current()
+  ctx.beginPath();ctx.arc(x*w,y*h,radius*1.6,0,2*Math.PI);ctx.fillStyle='#ffc659';ctx.fill()
+  $('pointLabel').textContent='Část '+(ring+1)+'/'+paths.length+' · bod '+(index+1)+'/'+paths[ring].length
+  $('pointUndo').disabled=!undo.length
+  $('pointRemove').disabled=paths[ring].length<=3
+  $('pointAdd').disabled=paths.flat().length>=512
+ }
+ function load(i){
+  selected=i
+  paths=structuredClone(history[i]?.paths||active.paths)
+  ring=index=0;undo.length=0;pointsDirty=false;drag=null;say('');draw()
+ }
+ function snapshot(){
+  undo.push({paths:structuredClone(paths),ring,index})
+  if(undo.length>40)undo.shift()
+  pointsDirty=true
+ }
+ const list=$('pointHistory')
+ list.replaceChildren(...history.map(v=>new Option('Verze '+v.revision)),new Option('Vydaný obrys'))
+ list.onchange=()=>{if(changes())load(list.selectedIndex);else list.selectedIndex=selected}
+ const pos=e=>{
+  const b=canvas.getBoundingClientRect()
+  return [(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height].map(x=>Math.max(0,Math.min(1,x)))
+ }
+ canvas.onpointerdown=e=>{
+  if(!e.isPrimary)return
+  const [x,y]=pos(e)
+  let best=Infinity
+  paths.forEach((path,r)=>path.forEach(([a,b],i)=>{
+   const dist=Math.hypot((a-x)*w,(b-y)*h)
+   if(dist<best){ring=r;index=i;best=dist}
+  }))
+  drag=best<24*w/canvas.getBoundingClientRect().width?{id:e.pointerId,moved:false}:null
+  if(drag)canvas.setPointerCapture(e.pointerId)
+  draw()
+ }
+ canvas.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return
+  if(!drag.moved){snapshot();drag.moved=true}
+  paths[ring][index]=pos(e);draw()
+ }
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>drag=null
+ $('pointAdd').onclick=()=>{
+  snapshot()
+  const p=current(),q=paths[ring][(index+1)%paths[ring].length]
+  paths[ring].splice(++index,0,p.map((n,i)=>(n+q[i])/2));draw()
+ }
+ $('pointRemove').onclick=()=>{snapshot();paths[ring].splice(index,1);index=0;draw()}
+ $('pointUndo').onclick=()=>{({paths,ring,index}=undo.pop());draw()}
+ $('pointClose').onclick=()=>{if(changes())dialog.close()}
+ dialog.oncancel=e=>{if(dialog.inert||!changes())e.preventDefault()}
+ dialog.onclose=()=>{pointsDirty=false;canvas.width=0}
+ $('pointSave').onclick=async()=>{
+  if(paths.some(p=>new Set(p.map(String)).size<3))return say('Každá část potřebuje tři různé body.')
+  dialog.inert=true
+  try{
+   const [saved]=await client.shapes(key,{...key,revision,paths})
+   if(saved.revision!==revision)throw Error()
+   dialog.close()
+   $('pngStatus').textContent='Uložena soukromá verze obrysu '+revision+'.'
+  }catch(e){say(e.message==='HTTP 409'?'Existuje novější verze. Otevři úpravy znovu.':'Uložení se nepotvrdilo. Zkontroluj připojení a obrys.')}
+  finally{dialog.inert=false}
+ }
+ dialog.showModal()
+ load(0)
 }
 

@@ -25,9 +25,15 @@
 <label><input type="checkbox" id="shapeDiff" checked> Zvýraznit rozdíly</label>
 <canvas id="shapeCanvas" style="width:100%;background:#18172b" aria-label="Obrys a rozdíly průhlednosti"></canvas>
 <p role="status" id="shapeText"></p>
-<small>Tyrkysová čára je původní obrys. Žlutá označuje kresbu mimo něj, růžová průhledná místa uvnitř. Orientační porovnání ve velikosti náhledu. Rozdíl může být záměrný.</small></section><div id="pngList"></div></details></article>
+<small>Tyrkysová čára je původní obrys. Žlutá označuje kresbu mimo něj, růžová průhledná místa uvnitř. Orientační porovnání ve velikosti náhledu. Rozdíl může být záměrný.</small><button hidden id="pointOpen">Upravit body návrhu</button></section><div id="pngList"></div></details></article>
 <form id="draft"><label>Název<input required id="title" maxlength="100"></label><label>Sekce<select id="section" required></select></label><label>Podskupina<select id="group" required></select></label>
 <label>Štítky oddělené čárkou<textarea required id="tags" rows="3"></textarea></label>
 <label>Soukromá poznámka<textarea id="note" rows="3" maxlength="1500"></textarea></label>
 <button type="submit" id="save">Uložit návrh</button><p>Vydáním zveřejníš název, zařazení a štítky. Poznámka zůstane soukromá.</p><button type="button" id="publishTest">Vydat do testu</button> <button type="button" id="publishMain">Schválit pro editor a galerii</button><output role="status" id="feedback"></output></form></section>
-<script src="../discovery.js?v=labels1"></script><script type="module" src="studio.js?v=7"></script></html>
+<dialog id="pointDialog" style="color:white;background:#242139;width:min(92vw,760px);max-height:90dvh;overflow:auto;border:1px solid #9786bd;border-radius:14px">
+<button id="pointClose">Zavřít</button> <select aria-label="Historie obrysu" id="pointHistory"></select>
+<p id="pointLabel"></p><canvas id="points" style="display:block;width:100%;touch-action:none;background:#161426"></canvas>
+<p>Přetáhni bod. Nový bod vznikne mezi vybraným a následujícím.</p>
+<button id="pointAdd">Přidat bod</button><button id="pointRemove">Odebrat bod</button><button id="pointUndo">Zpět</button>
+<button id="pointSave">Uložit soukromou verzi</button><p role="status" id="pointMsg"></p></dialog>
+<script src="../discovery.js?v=labels1"></script><script type="module" src="studio.js?v=8"></script></html>

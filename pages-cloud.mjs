@@ -29,6 +29,12 @@ export async function connect(key,email,password){
       if(level.category!=='test'||!Array.isArray(level.blocks)||!Array.isArray(level.objects))throw Error()
       return {name:row.name,level}
     },
+    shapes:(key,body)=>{
+      if(body)return call('/rest/v1/studio_shapes?select=revision','POST',body)
+      const q=new URLSearchParams({select:'revision,paths',order:'revision.desc'})
+      for(const [k,v] of Object.entries(key))q.set(k,'eq.'+v)
+      return call('/rest/v1/studio_shapes?'+q)
+    },
     pngIndex:offset=>call('/rest/v1/studio_png?select=asset_id,original_sha,digest,archived,created_at&order=asset_id,original_sha,digest&limit=100&offset='+offset),
     png:(r,archived,digest,method='GET',body,older=false)=>{
       const q=new URLSearchParams({select:method==='GET'&&digest?'image':'digest,created_at,original_sha'})
