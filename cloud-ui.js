@@ -172,6 +172,10 @@ async function changeMap(remove){
  if(!remove&&!el('remote').value)return message('Nejdřív vytvoř a vyber cloudovou zálohu.')
  const row=remove?null:await client.read(el('remote').value)
  if(row&&row.level.category!=='live')return message('Testovací level nelze vydat. Vyber zálohu ostrého levelu.')
+ if(row){
+   const problem=await checkArtwork(row.level)
+   if(problem)return message(problem)
+ }
  if(!confirm(target+'\n'+(remove?'Stáhnout z mapy '+existing.name+'? Soukromá záloha zůstane.':
  'Veřejně vydat celou cloudovou kopii „'+row.name+'“ (revize '+row.revision+') včetně textů a dat levelu? Zkontroluj, že neobsahuje soukromé údaje.')))return message('Zrušeno.')
  try{
@@ -203,4 +207,46 @@ bind('tests-copy','click',async()=>{
  el('remote').selectedIndex=-1
  message('Vytvořena místní kopie. Zkontroluj ji v Levelech. Pro vydání vytvoř samostatnou zálohu.')
 })
+async function checkArtwork(level){
+ const refs=[],stack=[level]
+ while(stack.length){
+  const node=stack.pop()
+  if(!node||typeof node!=='object')continue
+  if(node.studioArt!=null)refs.push(node.studioArt)
+  for(const child of Object.values(node))if(child&&typeof child==='object')stack.push(child)
+ }
+ if(!refs.length)return ''
+ async function verified(path,hash){
+  const response=await fetch(path,{cache:'no-cache',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)})
+  if(!response.ok)throw Error()
+  const bytes=await response.arrayBuffer()
+  const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
+  if(!actual.startsWith(hash))throw Error()
+  return bytes
+ }
+ try{
+  message('Ověřuji grafiku v hlavním editoru…')
+  const source=await fetch('./level-editor.js',{cache:'no-cache',redirect:'error',signal:AbortSignal.timeout(15000)})
+  if(!source.ok)throw Error()
+  const links=[...(await source.text()).matchAll(/fetch\("(\/panacek-editor\/catalog-([a-f0-9]{16})\.json)"/g)]
+  if(links.length!==1)throw Error()
+  const catalog=JSON.parse(new TextDecoder().decode(await verified(links[0][1],links[0][2])))
+  const items=new Map(catalog.artwork.map(r=>[r.id,r]))
+  if(catalog.stage!=='main'||items.size!==catalog.artworkCount)throw Error()
+  const images=new Map()
+  for(const ref of refs){
+   const r=items.get(ref.id)
+   if(!r||r.archived||r.disabled||r.hidden||r.locked||r.enabled===false||r.available===false||r.main===false||r.id.endsWith('-skin-archive'))
+    return 'Vydání zastaveno. V hlavním katalogu není dostupný prvek '+String(ref.id||'bez ID').slice(0,160)+'.'
+   if(!/^[a-f0-9]{64}$/.test(r.sha256)||['type','version','sha256','width','height'].some(k=>r[k]!==ref[k])||JSON.stringify(r.paths)!==JSON.stringify(ref.paths))
+    return 'Vydání zastaveno. Zkontroluj verzi a obrys prvku '+r.name+'.'
+   images.set(r.sha256,r.name)
+  }
+  for(const [hash,name] of images){
+   try{await verified('/panacek-grafika/'+hash+'.png',hash)}
+   catch{return 'Nepodařilo se ověřit obrázek '+name+'. Vydání zastaveno.'}
+  }
+  return ''
+ }catch{return 'Hlavní katalog se nepodařilo ověřit. Vydání zastaveno.'}
+}
 
