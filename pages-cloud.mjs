@@ -30,6 +30,11 @@ export async function connect(key,email,password){
       return {name:row.name,level}
     },
     checkShape:body=>call('/rest/v1/rpc/check_studio_shape','POST',body),
+    review:(key,method='GET')=>{
+      const q=new URLSearchParams({select:'revision'})
+      if(method!=='POST')for(const [k,v] of Object.entries(key))q.set(k,'eq.'+v)
+      return call('/rest/v1/studio_reviews?'+q,method,method==='POST'?key:undefined)
+    },
     shapes:(key,body)=>{
       if(body)return call('/rest/v1/studio_shapes?select=revision','POST',body)
       const q=new URLSearchParams({select:'revision,paths',order:'revision.desc'})
