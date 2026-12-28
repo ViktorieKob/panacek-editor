@@ -40,13 +40,13 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio5'
+import {connect} from '../pages-cloud.mjs?v=studio6'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
 const options=(id,list,label)=>$(id).replaceChildren(new Option(label,''),...list.map(s=>new Option(s,s)))
 function mode(id){
- for(const n of ['login','list','edit'])$(n).hidden=n!==id
+ for(const n of ['login','list','edit','outside'])$(n).hidden=n!==id
  $('msg').textContent=''
  scrollTo(0,0)
 }
@@ -196,7 +196,7 @@ function hex(bytes){
  for(let i=0;i<bytes.length;i+=8192)s+=Array.from(bytes.subarray(i,i+8192),n=>table[n]).join('')
  return s
 }
-async function inspectPng(bytes){
+async function inspectPng(bytes,base=active){
  if(bytes.length>4194304||bytes.length<33||hex(bytes.slice(0,16))!=='89504e470d0a1a0a0000000d49484452')throw Error()
  const view=new DataView(bytes.buffer)
  if(Math.max(view.getUint32(16),view.getUint32(20))>4096)throw Error()
@@ -218,7 +218,7 @@ async function inspectPng(bytes){
   }
  }
  const quality=[size+' px',!visible?'zcela průhledné':clear?'obsahuje průhledné pozadí':'bez zcela průhledných pixelů',
-  canvas.width===active.width&&canvas.height===active.height?'stejné rozměry':'jiné rozměry než vydané PNG'].join(' · ')
+  base===null?'bez aktivního základu':canvas.width===base.width&&canvas.height===base.height?'stejné rozměry':'jiné rozměry než vydané PNG'].join(' · ')
  canvas.width=canvas.height=0
  return {blob,size,quality,visible,digest:hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))}
 }
@@ -289,4 +289,94 @@ $('pngUpload').onclick=()=>pngRun(async()=>{
  await listPng()
  return 'Soukromá verze uložena · '+info.quality
 })
+let outsideURL, outsideRun=0
+function closeOutside(){
+ ++outsideRun
+ if(outsideURL)URL.revokeObjectURL(outsideURL)
+ outsideURL=null
+ $('outsidePreview').replaceChildren()
+ $('outsideRows').replaceChildren()
+ $('outsideStatus').textContent=''
+}
+$('outsideBack').onclick=()=>{closeOutside();mode('list')}
+$('outsideOpen').onclick=async()=>{
+ closeOutside()
+ mode('outside')
+ const run=outsideRun
+ const say=t=>$('outsideStatus').textContent=t
+ say('Načítám soukromé návrhy…')
+ try{
+  const catalog=await publishedCatalog.current('main')
+  const groups=new Map()
+  function group(id){
+   if(!groups.has(id))groups.set(id,[])
+   return groups.get(id)
+  }
+  for(const id of latest.keys())if(!catalog.has(id))group(id)
+  for(let offset=0;;offset+=100){
+   const rows=await client.pngIndex(offset)
+   if(run!==outsideRun)return
+   for(const row of rows)if(!catalog.has(row.asset_id))group(row.asset_id).push(row)
+   if(rows.length<100)break
+  }
+  for(const [id,images] of groups){
+   const box=document.createElement('details'),title=document.createElement('summary')
+   title.textContent=(latest.get(id)?.title||id)+' · PNG: '+images.length
+   box.append(title)
+   if(latest.has(id)){
+    const history=document.createElement('button')
+    history.textContent='Historie popisů'
+    history.onclick=async()=>{
+     history.disabled=true
+     try{
+      const versions=await client.studioHistory(id)
+      if(run!==outsideRun)return
+      for(const v of versions){
+       const line=document.createElement('p')
+       line.textContent=[v.revision,v.title,v.section,v.subgroup,v.tags.join(', '),v.note].join(' · ')
+       box.append(line)
+      }
+      history.remove()
+     }catch{history.disabled=false;history.textContent='Načíst historii znovu'}
+    }
+    box.append(history)
+   }
+   for(const row of images){
+    const show=document.createElement('button')
+    show.textContent=[row.archived?'Archiv':'Návrh',new Date(row.created_at).toLocaleString('cs'),row.digest.slice(0,10)].join(' · ')
+    show.onclick=async()=>{
+     $('outsideRows').inert=true
+     if(outsideURL)URL.revokeObjectURL(outsideURL)
+     $('outsidePreview').replaceChildren()
+     say('Ověřuji PNG…')
+     try{
+      const [file]=await client.png({id,sha256:row.original_sha},row.archived,row.digest)
+      const raw=file.image.slice(2)
+      const bytes=new Uint8Array(raw.length/2)
+      for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(raw.slice(2*i,2*i+2),16)
+      const info=await inspectPng(bytes,null)
+      if(run!==outsideRun)return
+      if(info.digest!==row.digest)throw Error()
+      outsideURL=URL.createObjectURL(info.blob)
+      const img=new Image(),link=document.createElement('a')
+      img.src=link.href=outsideURL
+      img.alt=id
+      img.style.maxHeight='38vh'
+      link.download=row.digest+'.png'
+      link.textContent='Stáhnout soukromé PNG'
+      link.style.color='#ffd777'
+      $('outsidePreview').append(img,link)
+      say(id+' · '+info.quality)
+      $('outsideStatus').scrollIntoView()
+     }catch{if(run===outsideRun)say('Návrh nelze ověřit. Otevři přehled znovu.')}
+     finally{if(run===outsideRun)$('outsideRows').inert=false}
+    }
+    box.append(show)
+   }
+   $('outsideRows').append(box)
+  }
+  $('outsideRows').inert=false
+  say('Prvky mimo katalog: '+groups.size)
+ }catch{if(run===outsideRun)say('Přehled nelze načíst. Zkontroluj přihlášení.')}
+}
 
