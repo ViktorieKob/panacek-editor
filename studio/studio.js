@@ -402,11 +402,10 @@ function contourPath(paths,w,h){
  }
  return path
 }
-function contourReport(image,base){
+function contourReport(image,base,canvas=$('shapeCanvas')){
  const scale=Math.min(1,768/Math.max(base.width,base.height))
  const w=Math.max(1,Math.round(base.width*scale)),h=Math.max(1,Math.round(base.height*scale))
  const path=contourPath(base.paths,w,h)
- const canvas=$('shapeCanvas')
  canvas.width=w;canvas.height=h
  const ctx=canvas.getContext('2d',{willReadFrequently:true})
  ctx.fillStyle='white'
@@ -460,6 +459,36 @@ async function compareContour(){
   return ' · Porovnání obrysu není dostupné.'
  }
 }
+function shapeProblem(paths){
+ let contact=''
+ const edges=[]
+ const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+ const sign=n=>Math.abs(n)<1e-12?0:Math.sign(n)
+ const overlap=(a,b,c,d)=>Math.max(Math.min(a,b),Math.min(c,d))<=Math.min(Math.max(a,b),Math.max(c,d))
+ for(const [r,p] of paths.entries()){
+  let area=0
+  for(let i=0;i<p.length;i++){
+   const a=p[i],b=p[(i+1)%p.length],c=p[(i+2)%p.length]
+   if(a[0]===b[0]&&a[1]===b[1])return 'Sousední body se překrývají.'
+   if(!sign(cross(a,b,c))&&(a[0]-b[0])*(c[0]-b[0])+(a[1]-b[1])*(c[1]-b[1])>0)return 'Hrana se vrací po stejné trase.'
+   area+=a[0]*b[1]-a[1]*b[0]
+   for(const e of edges){
+    if(e.r===r&&(i-e.i===1||i-e.i===p.length-1))continue
+    if(!overlap(a[0],b[0],e.a[0],e.b[0])||!overlap(a[1],b[1],e.a[1],e.b[1]))continue
+    const u=sign(cross(a,b,e.a))*sign(cross(a,b,e.b))
+    const v=sign(cross(e.a,e.b,a))*sign(cross(e.a,e.b,b))
+    if(u<=0&&v<=0){
+     const where=' Část '+(e.r+1)+', hrana '+(e.i+1)+' a část '+(r+1)+', hrana '+(i+1)+'.'
+     if(u<0&&v<0)return 'Hrany se kříží.'+where
+     contact='Hrany se dotýkají.'+where
+    }
+   }
+   edges.push({r,i,a,b})
+  }
+  if(!sign(area))return 'Obrys nemá plochu.'
+ }
+ return contact
+}
 let pointsDirty=false
 addEventListener('beforeunload',e=>{if(pointsDirty){e.preventDefault();e.returnValue=true}})
 async function editPoints(row){
@@ -473,7 +502,13 @@ async function editPoints(row){
  const undo=[]
  const current=()=>paths[ring][index]
  const changes=()=>!pointsDirty||confirm('Zahodit neuložené úpravy obrysu?')
+ function review(){
+  const problem=shapeProblem(paths)
+  const report=contourReport($('pngPreview'),{...active,paths},$('reviewCanvas'))
+  $('reviewText').textContent=(problem||'Bez zjištěného křížení hran.')+' '+report
+ }
  function draw(){
+  if(!drag)review()
   ctx.clearRect(0,0,w,h)
   ctx.drawImage($('pngPreview'),0,0,w,h)
   ctx.lineWidth=2;ctx.strokeStyle='#58ffdc';ctx.stroke(contourPath(paths,w,h))
@@ -522,7 +557,7 @@ async function editPoints(row){
   if(!drag.moved){snapshot();drag.moved=true}
   paths[ring][index]=pos(e);draw()
  }
- canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>drag=null
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{if(drag){drag=null;review()}}
  $('pointAdd').onclick=()=>{
   snapshot()
   const p=current(),q=paths[ring][(index+1)%paths[ring].length]
@@ -532,9 +567,11 @@ async function editPoints(row){
  $('pointUndo').onclick=()=>{({paths,ring,index}=undo.pop());draw()}
  $('pointClose').onclick=()=>{if(changes())dialog.close()}
  dialog.oncancel=e=>{if(dialog.inert||!changes())e.preventDefault()}
- dialog.onclose=()=>{pointsDirty=false;canvas.width=0}
+ dialog.onclose=()=>{pointsDirty=false;canvas.width=0;$('reviewCanvas').width=0;$('reviewText').textContent=''}
  $('pointSave').onclick=async()=>{
   if(paths.some(p=>new Set(p.map(String)).size<3))return say('Každá část potřebuje tři různé body.')
+  const issue=shapeProblem(paths)
+  if(issue&&!confirm(issue+' Uložit pouze jako rozpracovaný soukromý návrh?'))return
   dialog.inert=true
   try{
    const [saved]=await client.shapes(key,{...key,revision,paths})
