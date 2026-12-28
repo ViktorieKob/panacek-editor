@@ -524,14 +524,14 @@ async function editPoints(row){
   $('pointAdd').disabled=paths.flat().length>=512
  }
  function load(i){
-  selected=i
+  $('probe').replaceChildren();selected=i
   paths=structuredClone(history[i]?.paths||active.paths)
   ring=index=0;undo.length=0;pointsDirty=false;drag=null;say('');draw()
  }
  function snapshot(){
   undo.push({paths:structuredClone(paths),ring,index})
   if(undo.length>40)undo.shift()
-  say('');pointsDirty=true
+  $('probe').replaceChildren();say('');pointsDirty=true
  }
  const list=$('pointHistory')
  list.replaceChildren(...history.map(v=>new Option('Verze '+v.revision)),new Option('Vydaný obrys'))
@@ -567,8 +567,11 @@ async function editPoints(row){
  $('pointUndo').onclick=()=>{({paths,ring,index}=undo.pop());draw()}
  $('pointClose').onclick=()=>{if(changes())dialog.close()}
  dialog.oncancel=e=>{if(dialog.inert||!changes())e.preventDefault()}
- dialog.onclose=()=>{pointsDirty=false;canvas.width=0;$('reviewCanvas').width=0;$('reviewText').textContent=''}
- $('pointCheck').onclick=async()=>{
+ dialog.onclose=()=>{$('probe').replaceChildren();pointsDirty=false;canvas.width=0;$('reviewCanvas').width=0;$('reviewText').textContent=''}
+ $('pointCheck').onclick=()=>check(false)
+ $('probeOpen').onclick=()=>check(true)
+ async function check(probe){
+  $('probe').replaceChildren()
   if(pointsDirty||selected!==0||!history.length)return say('Ulož změny a otevři poslední soukromou verzi.')
   dialog.inert=true
   say('Ověřuji soubor a obrys…')
@@ -585,6 +588,28 @@ async function editPoints(row){
     overlap:'Sousední hrany se překrývají.'
    }
    if(result!=='ok'||issue)return say(issue||messages[result]||'Výsledek kontroly není dostupný.')
+   if(probe){
+    const test=(await publishedCatalog.current('test')).get(key.asset_id)
+    if(!test||test.sha256!==key.original_sha||test.type!==active.type||test.version!==active.version)return say('Testovací editor nemá stejný výchozí prvek.')
+    const frame=document.createElement('iframe')
+    frame.title='Zkouška obrysu v testovacím editoru'
+    frame.style='width:100%;height:335px;border:0'
+    const loaded=new Promise((resolve,reject)=>{
+     const timer=setTimeout(reject,15000)
+     frame.onload=()=>{clearTimeout(timer);resolve()}
+    })
+    frame.src='/panacek-testeditor/shape-preview.html?v=1'
+    $('probe').replaceChildren(frame)
+    try{
+     await loaded
+     const bitmap=await createImageBitmap($('pngPreview'))
+     try{
+      frame.contentWindow.previewShape({id:key.asset_id,type:test.type,version:'private-'+history[0].revision,sha256:key.digest,width:bitmap.width,height:bitmap.height,paths:structuredClone(paths)},bitmap)
+     }catch(e){bitmap.close();throw e}
+     frame.scrollIntoView({block:'nearest'})
+     return say('Soukromá zkouška obrysu · verze '+history[0].revision+'. Bez zápisu do levelu.')
+    }catch{frame.remove();return say('Testovací editor nemohl náhled otevřít.')}
+   }
    say('Kontrola verze '+history[0].revision+' prošla. Zbývá ověřit chování ve hře. Nic se nevydalo.')
   }catch{say('Kontrolu nelze dokončit. Ověř připojení a přihlášení.')}
   finally{dialog.inert=false}
