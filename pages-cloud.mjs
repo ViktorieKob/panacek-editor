@@ -29,6 +29,7 @@ export async function connect(key,email,password){
       if(level.category!=='test'||!Array.isArray(level.blocks)||!Array.isArray(level.objects))throw Error()
       return {name:row.name,level}
     },
+    checkShape:body=>call('/rest/v1/rpc/check_studio_shape','POST',body),
     shapes:(key,body)=>{
       if(body)return call('/rest/v1/studio_shapes?select=revision','POST',body)
       const q=new URLSearchParams({select:'revision,paths',order:'revision.desc'})

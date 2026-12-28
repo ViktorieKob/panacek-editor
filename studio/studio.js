@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio8'
+import {connect} from '../pages-cloud.mjs?v=studio10'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -531,7 +531,7 @@ async function editPoints(row){
  function snapshot(){
   undo.push({paths:structuredClone(paths),ring,index})
   if(undo.length>40)undo.shift()
-  pointsDirty=true
+  say('');pointsDirty=true
  }
  const list=$('pointHistory')
  list.replaceChildren(...history.map(v=>new Option('Verze '+v.revision)),new Option('Vydaný obrys'))
@@ -568,6 +568,27 @@ async function editPoints(row){
  $('pointClose').onclick=()=>{if(changes())dialog.close()}
  dialog.oncancel=e=>{if(dialog.inert||!changes())e.preventDefault()}
  dialog.onclose=()=>{pointsDirty=false;canvas.width=0;$('reviewCanvas').width=0;$('reviewText').textContent=''}
+ $('pointCheck').onclick=async()=>{
+  if(pointsDirty||selected!==0||!history.length)return say('Ulož změny a otevři poslední soukromou verzi.')
+  dialog.inert=true
+  say('Ověřuji soubor a obrys…')
+  try{
+   const current=(await publishedCatalog.current('main')).get(key.asset_id)
+   if(current?.sha256!==key.original_sha)return say('Vydaný obrázek se změnil nebo byl stažen.')
+   const result=await client.checkShape({p_id:key.asset_id,p_base:key.original_sha,p_digest:key.digest,p_revision:history[0].revision})
+   const issue=shapeProblem(paths)
+   const messages={
+    stale:'Revize už není aktuální nebo je návrh v archivu.',
+    png:'Soubor neprošel kontrolou PNG.',
+    invalid:'Obrys má neplatné body nebo nulovou plochu.',
+    intersection:'Hrany se kříží nebo dotýkají.',
+    overlap:'Sousední hrany se překrývají.'
+   }
+   if(result!=='ok'||issue)return say(issue||messages[result]||'Výsledek kontroly není dostupný.')
+   say('Kontrola verze '+history[0].revision+' prošla. Zbývá ověřit chování ve hře. Nic se nevydalo.')
+  }catch{say('Kontrolu nelze dokončit. Ověř připojení a přihlášení.')}
+  finally{dialog.inert=false}
+ }
  $('pointSave').onclick=async()=>{
   if(paths.some(p=>new Set(p.map(String)).size<3))return say('Každá část potřebuje tři různé body.')
   const issue=shapeProblem(paths)
@@ -584,4 +605,3 @@ async function editPoints(row){
  dialog.showModal()
  load(0)
 }
-
