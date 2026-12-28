@@ -35,8 +35,15 @@ export async function connect(key,email,password){
       if(method!=='POST')for(const [k,v] of Object.entries(key))q.set(k,'eq.'+v)
       return call('/rest/v1/studio_reviews?'+q,method,method==='POST'?key:undefined)
     },
+    motion:async body=>{
+      const q=new URLSearchParams({select:'revision'})
+      for(const [k,v] of Object.entries(body))q.set(k,'eq.'+v)
+      const url='/rest/v1/studio_motion'
+      if(!(await call(url+'?'+q)).length)await call(url+'?select=revision','POST',body)
+      if((await call(url+'?'+q)).length!==1)throw Error()
+    },
     ready:key=>{
-      const q=new URLSearchParams({select:'asset_id,original_sha,digest,revision,image,paths'})
+      const q=new URLSearchParams({select:'asset_id,original_sha,digest,revision,staged_at,image,paths'})
       for(const k of ['asset_id','original_sha','digest','revision'])q.set(k,'eq.'+key[k])
       return call('/rest/v1/studio_stage_ready?'+q)
     },

@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio14'
+import {connect} from '../pages-cloud.mjs?v=studio15'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -196,7 +196,7 @@ function hex(bytes){
  for(let i=0;i<bytes.length;i+=8192)s+=Array.from(bytes.subarray(i,i+8192),n=>table[n]).join('')
  return s
 }
-async function readyPng(client,key,paths,main,test,active){
+async function readyPng(client,key,paths,main,test,active,receipt){
  for(const row of [main,test,active]){
   if(!row||row.id!==key.asset_id||row.sha256!==key.original_sha||
     row.type!==active.type||row.version!==active.version||
@@ -213,7 +213,7 @@ async function readyPng(client,key,paths,main,test,active){
  for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(raw.slice(2*i,2*i+2),16)
  const info=await inspectPng(bytes,active)
  if(!info.visible||info.digest!==key.digest)throw Error()
- return info.blob
+ if(receipt)receipt.staged_at=file.staged_at;return info.blob
 }
 
 async function inspectPng(bytes,base=active){
@@ -618,11 +618,12 @@ async function editPoints(row){
      const timer=setTimeout(reject,15000)
      frame.onload=()=>{clearTimeout(timer);resolve()}
     })
-    frame.src='/panacek-testeditor/shape-preview.html?v=1'
+    frame.src='/panacek-testeditor/shape-preview.html?v=3'
     $('probe').replaceChildren(frame)
     try{
      await loaded
-     const input=probe==='ready'?await readyPng(client,{...key,revision:history[0].revision},paths,current,test,active):$('pngPreview')
+     const receipt={}
+     const input=probe==='ready'?await readyPng(client,{...key,revision:history[0].revision},paths,current,test,active,receipt):$('pngPreview')
      const bitmap=await createImageBitmap(input)
      try{
       frame.contentWindow.previewShape({id:key.asset_id,type:test.type,version:'private-'+history[0].revision,sha256:key.digest,width:bitmap.width,height:bitmap.height,paths:structuredClone(paths)},bitmap)
@@ -679,6 +680,25 @@ async function editPoints(row){
       finally{button.disabled=false}
      }
      $('probe').append(button,stage,run)
+     if(probe==='ready'&&test.type==='block'&&receipt.staged_at){
+      const save=document.createElement('button')
+      save.type='button'
+      save.disabled=true
+      save.textContent='Ujdi pár kroků a skoč na bloku'
+      frame.contentWindow.addEventListener('block-tested',()=>{
+       save.disabled=false
+       save.textContent='Uložit výsledek pohybové zkoušky'
+      },{once:true})
+      save.onclick=async()=>{
+       if(save.disabled||pointsDirty||selected!==0||!frame.isConnected)return
+       save.disabled=true
+       try{
+        await client.motion({...exact,...receipt,model:'block-v1'})
+        save.textContent='Pohybová zkouška uložena'
+       }catch{save.textContent='Výsledek nelze ověřit. Načti přípravu znovu.'}
+      }
+      $('probe').append(save)
+     }
      frame.scrollIntoView({block:'nearest'})
      return say((probe==='ready'?'Načteno z přípravy · verze ':'Soukromá zkouška obrysu · verze ')+history[0].revision+'. Bez zápisu do levelu.')
     }catch{frame.remove();return say('Testovací editor nemohl náhled otevřít.')}
