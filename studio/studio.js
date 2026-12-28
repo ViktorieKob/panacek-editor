@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio3'
+import {connect} from '../pages-cloud.mjs?v=studio4'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -128,7 +128,7 @@ async function openItem(r){
   versions=all.filter(v=>v.original_sha===r.sha256)
   revision=all[0]?.revision??0
   older=all.length-versions.length
-  active=r
+  resetPng();active=r
   $('photo').src=photo(r);$('name').textContent=r.name
   $('info').textContent=[r.theme,r.functionalType,r.width+' × '+r.height+' px',r.id,r.version].join(' · ')
   $('meta').textContent=discovery.tags(r).join(' · ')+(older?' · Verze pro jiné PNG mimo výběr: '+older:'')
@@ -136,7 +136,7 @@ async function openItem(r){
  }catch{$('msg').textContent='Historii nelze načíst. Zkus se přihlásit znovu.'}
  finally{$('grid').inert=false}
 }
-$('back').onclick=()=>{if(leave()){dirty=false;paint();mode('list')}}
+$('back').onclick=()=>{if(leave()){resetPng();dirty=false;paint();mode('list')}}
 $('draft').onsubmit=async e=>{
  e.preventDefault()
  const tags=[...new Set($('tags').value.split(',').map(t=>t.trim()).filter(Boolean))]
@@ -171,3 +171,91 @@ for(const [id,stage] of [['publishTest','test'],['publishMain','main']]){
   finally{$('edit').inert=false}
  }
 }
+let preview
+function resetPng(){
+ if(preview)URL.revokeObjectURL(preview)
+ preview=null
+ $('pngPreview').removeAttribute('src')
+ $('pngPreview').hidden=true
+ $('pngFile').value=''
+ $('pngList').replaceChildren()
+ $('pngStatus').textContent=''
+ $('pngArchive').checked=false
+ $('pngPanel').open=false
+}
+function hex(bytes){
+ const table=Array.from({length:256},(_,i)=>i.toString(16).padStart(2,'0'))
+ let s=''
+ for(let i=0;i<bytes.length;i+=8192)s+=Array.from(bytes.subarray(i,i+8192),n=>table[n]).join('')
+ return s
+}
+async function inspectPng(bytes){
+ if(bytes.length>4194304||bytes.length<33||hex(bytes.slice(0,16))!=='89504e470d0a1a0a0000000d49484452')throw Error()
+ const view=new DataView(bytes.buffer)
+ if(Math.max(view.getUint32(16),view.getUint32(20))>4096)throw Error()
+ const blob=new Blob([bytes],{type:'image/png'})
+ const img=await createImageBitmap(blob)
+ const size=img.width+' × '+img.height
+ img.close()
+ return {blob,size,digest:hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))}
+}
+async function pngRun(action){
+ const say=s=>$('pngStatus').textContent=s
+ $('edit').inert=true
+ say('Načítám…')
+ try{say(await action())}
+ catch(e){say(e.message==='HTTP 409'?'Tato verze už existuje. Zkontroluj i archiv.':'Operace se nepotvrdila. Zkontroluj PNG, připojení a limit úložiště.')}
+ finally{$('edit').inert=false}
+}
+async function listPng(){
+ if(preview)URL.revokeObjectURL(preview)
+ $('pngPreview').hidden=true
+ const archived=$('pngArchive').checked
+ const list=$('pngList')
+ list.replaceChildren()
+ const rows=await client.png(active,archived)
+ for(const row of rows){
+  const box=document.createElement('p')
+  const show=document.createElement('button'),move=document.createElement('button')
+  show.textContent='Náhled · '+new Date(row.created_at).toLocaleString('cs')+' · '+row.digest.slice(0,8)
+  move.textContent=archived?'Obnovit':'Archivovat'
+  show.onclick=()=>pngRun(async()=>{
+   const [file]=await client.png(active,archived,row.digest)
+   const raw=file.image.slice(2)
+   const bytes=new Uint8Array(raw.length/2)
+   for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(raw.slice(2*i,2*i+2),16)
+   const info=await inspectPng(bytes)
+   if(info.digest!==row.digest)throw Error()
+   if(preview)URL.revokeObjectURL(preview)
+   preview=URL.createObjectURL(info.blob)
+   $('pngPreview').src=preview
+   $('pngPreview').hidden=false
+   return 'Soukromý náhled · '+info.size+' px'
+  })
+  move.onclick=()=>pngRun(async()=>{
+   const result=await client.png(active,archived,row.digest,'PATCH',{archived:!archived})
+   if(result.length!==1)throw Error()
+   await listPng()
+   return archived?'Návrh obnoven.':'Návrh uložen do archivu.'
+  })
+  box.append(show,move)
+  list.append(box)
+ }
+ return rows.length?'Počet verzí: '+rows.length:'Zatím žádné verze.'
+}
+$('pngPanel').ontoggle=()=>{if($('pngPanel').open)pngRun(listPng)}
+$('pngArchive').onchange=()=>pngRun(listPng)
+$('pngUpload').onclick=()=>pngRun(async()=>{
+ const file=$('pngFile').files[0]
+ if(!file||file.size>4194304)return 'Vyber PNG do 4 MiB.'
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ const info=await inspectPng(bytes)
+ if(info.digest===active.sha256)return 'Shodné s vydaným obrázkem.'
+ const [row]=await client.png(active,false,null,'POST',{asset_id:active.id,original_sha:active.sha256,image:'\\x'+hex(bytes)})
+ if(row.digest!==info.digest)throw Error()
+ $('pngArchive').checked=false
+ $('pngFile').value=''
+ await listPng()
+ return 'Soukromá verze uložena · '+info.size+' px'
+})
+

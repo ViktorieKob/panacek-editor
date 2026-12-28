@@ -29,7 +29,17 @@ export async function connect(key,email,password){
       if(level.category!=='test'||!Array.isArray(level.blocks)||!Array.isArray(level.objects))throw Error()
       return {name:row.name,level}
     },
-    studioHeads:()=>call('/rest/v1/studio_latest?select=asset_id,original_sha,title,tags,section,subgroup,revision'),
+    png:(r,archived,digest,method='GET',body)=>{
+      const q=new URLSearchParams({select:method==='GET'&&digest?'image':'digest,created_at'})
+      if(method!=='POST'){
+        q.set('asset_id','eq.'+r.id)
+        q.set('original_sha','eq.'+r.sha256)
+        q.set('archived','eq.'+archived)
+        if(digest)q.set('digest','eq.'+digest)
+        if(method==='GET')q.set('order','created_at.desc')
+      }
+      return call('/rest/v1/studio_png?'+q,method,body)
+    },studioHeads:()=>call('/rest/v1/studio_latest?select=asset_id,original_sha,title,tags,section,subgroup,revision'),
     studioHistory:id=>call('/rest/v1/studio_versions?select=asset_id,title,tags,section,subgroup,note,revision,created_at,original_sha&asset_id=eq.'+encodeURIComponent(id)+'&order=revision.desc'),
     studioSave:body=>call('/rest/v1/studio_versions','POST',body),
     mapList:()=>call('/rest/v1/map_releases?select=world,slot,name,level_id'),
