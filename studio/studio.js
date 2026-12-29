@@ -874,16 +874,40 @@ async function editPoints(row){
     p.main&&p.test?'Oba editory':p.main?'Ostrý editor':p.test?'Testovací editor':'Vypnuto'
    filter.add(new Option('Všechny stavy',''))
    for(const label of new Set(rows.map(status)))filter.add(new Option(label,label))
+   function caption(id){
+    if(!id)return ''
+    try{
+     const pair=JSON.parse(decodeURIComponent(id.slice(id.indexOf(':')+1)))
+     if(Array.isArray(pair)&&pair.length===2&&typeof pair[1]==='string'&&pair[1])return pair[1]
+    }catch{}
+    return id
+   }
+   const facets=[['sectionId','Sekce'],['categoryId','Kategorie'],['subId','Podskupina'],['themeId','Sada'],['typeId','Funkce']].map(([key,title])=>{
+    const select=node('select')
+    select.setAttribute('aria-label',title+' ve V85')
+    select.add(new Option(title+' · vše',''))
+    const values=new Set(rows.map(r=>caption(r.payload[key])||'Bez zařazení'))
+    for(const v of [...values].sort((a,b)=>a.localeCompare(b,'cs')))select.add(new Option(v,v))
+    select.onchange=draw
+    return {key,title,select}
+   })
+   const reset=node('button','Zrušit filtry')
+   reset.type='button'
+   reset.onclick=()=>{
+    search.value=filter.value=''
+    for(const {select} of facets)select.value=''
+    draw()
+   }
    const records=rows.map(row=>{
     const p=row.payload
     const label=status(row)
-    const fields=[['Sekce',p.sectionId],['Kategorie',p.categoryId],['Podskupina',p.subId],['Sada',p.themeId],['Funkce',p.typeId],['Štítky',p.tags.join(', ')],['Popis',p.description],['Poznámky',p.notes],['ID',row.source_id.slice(5)],['Revize',row.revision]]
+    const fields=[...facets.map(({key,title})=>[title,caption(p[key])]),['Štítky',p.tags.join(', ')],['Popis',p.description],['Poznámky',p.notes],['ID',row.source_id.slice(5)],['Revize',row.revision]]
     const name=p.name||row.source_id.slice(5)
-    return {name,label,fields,match:normalize([name,...fields.map(f=>f[1])].join(' '))}
+    return {p,name,label,fields,match:normalize([name,...fields.map(f=>f[1])].join(' '))}
    }).sort((a,b)=>a.name.localeCompare(b.name,'cs'))
    function draw(){
     const query=normalize(search.value.trim())
-    const visible=records.filter(r=>(!filter.value||r.label===filter.value)&&r.match.includes(query))
+    const visible=records.filter(r=>(!filter.value||r.label===filter.value)&&r.match.includes(query)&&facets.every(({key,select})=>!select.value||(caption(r.p[key])||'Bez zařazení')===select.value))
     total.textContent=visible.length+' z '+records.length+' · Stav při přenosu, pouze ke čtení'
     results.replaceChildren()
     for(const r of visible){
@@ -899,7 +923,7 @@ async function editPoints(row){
     }
    }
    search.oninput=filter.onchange=draw
-   body.replaceChildren(search,filter,total,results)
+   body.replaceChildren(search,filter,...facets.map(f=>f.select),reset,total,results)
    draw()
   }catch{if(ticket===generation)body.textContent='Nastavení není dostupné celé. Zkus přehled znovu otevřít.'}
  }
@@ -933,4 +957,3 @@ $('original').onclick=async()=>{
   if(active===r)$('originalStatus').textContent='PNG nelze ověřit. Obnov katalog a zkus to znovu.'
  }finally{button.disabled=false}
 }
-
