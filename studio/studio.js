@@ -948,7 +948,45 @@ async function editPoints(row){
     }
    }
    search.oninput=filter.onchange=draw
-   body.replaceChildren(search,filter,...facets.map(f=>f.select),reset,total,results)
+   const backup=node('details'),save=node('button','Stáhnout soukromou zálohu'),report=node('p')
+   save.type='button'
+   report.setAttribute('role','status')
+   backup.append(node('summary','Záloha nastavení V85'),node('p','Soubor obsahuje i soukromé poznámky. Ulož ho bezpečně. Zahrnuje všech 190 nastavení a 2 obrysy bez ohledu na filtry. Neobsahuje obrázky ani historii.'),save,report)
+   save.onclick=async()=>{
+    if(save.disabled)return
+    save.disabled=true
+    report.textContent='Ověřuji úplnost…'
+    try{
+     const geometry=await client.geometryV85()
+     if(ticket!==generation||!panel.open||!save.isConnected)return
+     function collect(source,count,prefix){
+      if(source.length!==count||new Set(source.map(r=>r.source_id)).size!==count)throw Error()
+      return source.map(({source_id,revision,payload,unavailable})=>{
+       if(!source_id.startsWith(prefix)||!Number.isSafeInteger(revision)||revision<1||!payload||typeof payload!=='object'||Array.isArray(payload))throw Error()
+       const item={source_id,revision,payload}
+       if(prefix==='meta:'){
+        if(typeof unavailable!=='boolean')throw Error()
+        item.unavailable=unavailable
+       }
+       return item
+      })
+     }
+     const data=JSON.stringify({format:'studio-v85-1',metadata:collect(rows,190,'meta:'),geometry:collect(geometry,2,'geometry:')})
+     const file=new Blob([data],{type:'application/json'})
+     const digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())))
+     if(ticket!==generation||!panel.open||!save.isConnected)return
+     const a=node('a')
+     a.href=URL.createObjectURL(file)
+     a.download='studio-v85-'+digest+'.json'
+     backup.append(a)
+     a.click()
+     a.remove()
+     setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+     report.textContent='Záloha připravena. Zkontroluj stažené soubory.'
+    }catch{report.textContent='Záloha není úplná. Soubor se nevytvořil.'}
+    finally{save.disabled=false}
+   }
+   body.replaceChildren(backup,search,filter,...facets.map(f=>f.select),reset,total,results)
    draw()
   }catch{if(ticket===generation)body.textContent='Nastavení není dostupné celé. Zkus přehled znovu otevřít.'}
  }
@@ -1026,4 +1064,3 @@ $('original').onclick=async()=>{
   }
  }
 }
-
