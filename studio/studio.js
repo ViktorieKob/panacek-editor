@@ -128,7 +128,7 @@ async function openItem(r){
   versions=all.filter(v=>v.original_sha===r.sha256)
   revision=all[0]?.revision??0
   older=all.length-versions.length
-  resetPng();active=r
+  resetPng();active=r;$('originalStatus').textContent=''
   $('photo').src=photo(r);$('name').textContent=r.name
   $('info').textContent=[r.theme,r.functionalType,r.width+' × '+r.height+' px',r.id,r.version].join(' · ')
   $('meta').textContent=discovery.tags(r).join(' · ')+(older?' · Verze pro jiné PNG mimo výběr: '+older:'')
@@ -903,5 +903,34 @@ async function editPoints(row){
    draw()
   }catch{if(ticket===generation)body.textContent='Nastavení není dostupné celé. Zkus přehled znovu otevřít.'}
  }
+}
+$('original').onclick=async()=>{
+ const r=active,button=$('original')
+ button.disabled=true
+ $('originalStatus').textContent='Ověřuji vydané PNG…'
+ try{
+  const current=(await publishedCatalog.current('main')).get(r.id)
+  if(!current||current.sha256!==r.sha256||current.version!==r.version)throw Error()
+  const res=await fetch(photo(r),{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(30000)})
+  if(!res.ok)throw Error()
+  const bytes=new Uint8Array(await res.arrayBuffer())
+  if(hex(bytes.slice(0,8))!=='89504e470d0a1a0a'||hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))!==r.sha256)throw Error()
+  const blob=new Blob([bytes],{type:'image/png'})
+  const image=await createImageBitmap(blob)
+  try{
+   if(image.width!==current.width||image.height!==current.height)throw Error()
+  }finally{image.close()}
+  if(active!==r||!button.getClientRects().length)return
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(blob)
+  a.download=r.sha256+'.png'
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+  $('originalStatus').textContent='Vydané PNG ověřeno.'
+ }catch{
+  if(active===r)$('originalStatus').textContent='PNG nelze ověřit. Obnov katalog a zkus to znovu.'
+ }finally{button.disabled=false}
 }
 

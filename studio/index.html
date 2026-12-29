@@ -15,7 +15,7 @@
 <p role="status" id="outsideStatus"></p><div id="outsidePreview"></div><div id="outsideRows"></div></section>
 <section hidden id="list"><button id="outsideOpen">Návrhy mimo katalog</button><nav><input id="q" type="search" placeholder="Název, materiál, štítek…" aria-label="Hledat"><select id="theme" aria-label="Sada"></select><select id="category" aria-label="Kategorie"></select><select id="filter" aria-label="Stav"><option value="">Všechny prvky</option><option value="draft">S návrhem</option><option value="original">Bez návrhu</option></select></nav>
 <p id="count"></p><main id="grid"></main><footer><button id="prev">Předchozí</button><span id="page"></span><button id="next">Další</button></footer></section>
-<section hidden id="edit"><article><button id="back">← Katalog</button><h2 id="name"></h2><img id="photo" alt=""><p id="info"></p><small id="meta"></small><label>Historie úprav<select id="history"></select></label><p>Výběr načte údaje do formuláře. Uložením vznikne nová soukromá verze. Hra i editory zůstanou beze změny.</p><details id="pngPanel"><summary>Soukromé verze PNG</summary>
+<section hidden id="edit"><article><button id="back">← Katalog</button><h2 id="name"></h2><img id="photo" alt=""><button id="original" type="button">Stáhnout vydané PNG</button><small role="status" id="originalStatus"></small><p id="info"></p><small id="meta"></small><label>Historie úprav<select id="history"></select></label><p>Výběr načte údaje do formuláře. Uložením vznikne nová soukromá verze. Hra i editory zůstanou beze změny.</p><details id="pngPanel"><summary>Soukromé verze PNG</summary>
 <p>Vydaný obrázek zůstane beze změny. PNG do 4 MiB, nejvýše 4096 × 4096 px. Společný limit návrhů včetně archivu je 64 MiB.</p>
 <input type="file" accept="image/png" id="pngFile" aria-label="Vybrat PNG">
 <button id="pngUpload">Uložit soukromé PNG</button>
@@ -38,4 +38,4 @@
 <details id="review"><summary>Náhled vybrané verze obrysu</summary>
 <canvas id="reviewCanvas" style="width:100%;background:#161426"></canvas></details>
 <p id="reviewText" role="status"></p><button id="probeOpen">Vyzkoušet obrys v testeditoru</button><button id="pointCheck">Ověřit poslední verzi</button><button id="pointSave">Uložit soukromou verzi</button><div id="probe"></div><p role="status" id="pointMsg"></p></dialog>
-<script src="../discovery.js?v=labels1"></script><script type="module" src="studio.js?v=19"></script></html>
+<script src="../discovery.js?v=labels1"></script><script type="module" src="studio.js?v=20"></script></html>
