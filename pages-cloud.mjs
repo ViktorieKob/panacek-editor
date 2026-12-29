@@ -44,6 +44,7 @@ export async function connect(key,email,password){
       if(!(await call(url+'?'+q)).length)await call(url+'?select=revision','POST',body)
       if((await call(url+'?'+q)).length!==1)throw Error()
     },
+    testedPng:(id,edition)=>call('/rest/v1/studio_test_blocks?'+new URLSearchParams({select:'asset_id,edition,revision,digest,original_sha,image,paths',asset_id:'eq.'+id,edition:'eq.'+edition})),
     visibleEdition:id=>call('/rest/v1/studio_test_blocks?'+new URLSearchParams({select:'asset_id,edition,revision,digest,original_sha',asset_id:'eq.'+id})),
     edition:(key,method='GET')=>{
       const q=new URLSearchParams({select:'edition,revision,digest,original_sha,staged_at'})

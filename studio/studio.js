@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio22'
+import {connect} from '../pages-cloud.mjs?v=studio23'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -196,12 +196,12 @@ function hex(bytes){
  for(let i=0;i<bytes.length;i+=8192)s+=Array.from(bytes.subarray(i,i+8192),n=>table[n]).join('')
  return s
 }
-async function checkCompatibility(key,base,receipt,paths){
+async function checkCompatibility(key,base,receipt,paths,source=client){
  const [main,test]=await Promise.all(['main','test'].map(stage=>publishedCatalog.current(stage)))
  for(const map of [main,test]){
   const row=map.get(key.asset_id)
   if(!row||row.sha256!==key.original_sha||row.type!=='block'||!row.functionalType||
-    ['width','height','type','version','functionalType','carryEnabled','menuSection','category','subcategory'].some(k=>row[k]!==base[k])||
+    ['width','height','type','version','functionalType','carryEnabled','name','theme','facetSet','facetKind','facetMaterial','facetSeason','menuSection','category','subcategory'].some(k=>row[k]!==base[k])||
     JSON.stringify(row.paths)!==JSON.stringify(base.paths))throw Error('catalog')
  }
  const engines=['panacek-hra','panacek-editor','panacek-testeditor']
@@ -218,7 +218,7 @@ async function checkCompatibility(key,base,receipt,paths){
   if(hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code))))!=='ea21673532d3b1a7fc9f081cdc14ab58c41be796f318bc022a776247e35f1c1c')throw Error('engine')
  }))
  const fresh={}
- const blob=await readyPng(client,key,paths,main.get(key.asset_id),test.get(key.asset_id),base,fresh)
+ const blob=await readyPng(source,key,paths,main.get(key.asset_id),test.get(key.asset_id),base,fresh)
  if(!fresh.staged_at||fresh.staged_at!==receipt.staged_at)throw Error('stale')
  const bitmap=await createImageBitmap(blob)
  try{
@@ -764,6 +764,15 @@ async function editPoints(row){
               return
              }
              if(visible.length!==1||visible[0].asset_id!==exact.asset_id||!matches(visible[0],changed))throw Error()
+             await checkCompatibility(exact,active,receipt,paths,{
+              ready:async()=>{
+               const files=await client.testedPng(exact.asset_id,changed.edition)
+               if(files.length!==1||!matches(files[0],changed)||files[0].asset_id!==exact.asset_id)throw Error()
+               const finalRows=await client.edition({asset_id:exact.asset_id})
+               if(finalRows.length!==1||!matches(finalRows[0],changed))throw Error()
+               return [{...files[0],staged_at:finalRows[0].staged_at}]
+              }
+             })
             }
             verify.textContent=prior?'Staženo z testu':'Vydáno · testeditor → Zálohy'
            }catch{verify.textContent='Stav nelze potvrdit. Načti přípravu znovu.'}
