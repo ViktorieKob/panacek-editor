@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio19'
+import {connect} from '../pages-cloud.mjs?v=studio22'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -748,7 +748,23 @@ async function editPoints(row){
             if(!prior)await checkCompatibility(exact,active,receipt,paths)
             if(!frame.isConnected||pointsDirty||selected!==0)return
             const rows=await client.edition(prior?{asset_id:exact.asset_id,edition:prior.edition}:target,prior?'DELETE':'POST')
-            if(rows.length!==1)throw Error()
+            const changed=rows[0]
+            const matches=(r,v)=>r&&r.edition===v.edition&&r.digest===v.digest&&r.original_sha===v.original_sha&&r.revision===v.revision
+            if(rows.length!==1||!changed?.edition||!matches(changed,prior||{...target,edition:changed.edition})||changed.staged_at!==(prior||target).staged_at)throw Error()
+            verify.textContent='Ověřuji dostupnost v testeditoru…'
+            const [saved,visible]=await Promise.all([
+             client.edition({asset_id:exact.asset_id}),client.visibleEdition(exact.asset_id)
+            ])
+            if(prior){
+             if(saved.length||visible.length)throw Error()
+            }else{
+             if(saved.length!==1||!matches(saved[0],changed)||saved[0].staged_at!==target.staged_at)throw Error()
+             if(!visible.length){
+              verify.textContent='Uloženo, ale testeditor vydání nepotvrdil. Ověř přístup k testu.'
+              return
+             }
+             if(visible.length!==1||visible[0].asset_id!==exact.asset_id||!matches(visible[0],changed))throw Error()
+            }
             verify.textContent=prior?'Staženo z testu':'Vydáno · testeditor → Zálohy'
            }catch{verify.textContent='Stav nelze potvrdit. Načti přípravu znovu.'}
           }
