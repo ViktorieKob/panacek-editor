@@ -20,6 +20,7 @@ export async function connect(key,email,password){
   }
   return {
     uid:auth.user.id,
+    geometryV85:()=>call('/rest/v1/studio_v85_geometry'+filter+'&select=source_id,revision,payload&order=source_id.asc'),
     publish:body=>call('/rest/v1/rpc/publish_studio','POST',body),testList:()=>call('/rest/v1/pilot_levels'+filter+'&stage=eq.test&select=id,name,revision,updated_at&order=updated_at.desc'),
     async testRead(id,rev){
       if(!Number.isInteger(rev))throw Error()

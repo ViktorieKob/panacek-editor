@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio17'
+import {connect} from '../pages-cloud.mjs?v=studio18'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -788,3 +788,64 @@ async function editPoints(row){
  dialog.showModal()
  load(0)
 }
+{
+ const panel=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('div')
+ summary.textContent='Soukromé obrysy ze Sites · V85'
+ panel.append(summary,body)
+ $('outsideOpen').after(panel)
+ let request=0
+ panel.ontoggle=async()=>{
+  const ticket=++request
+  body.replaceChildren()
+  if(!panel.open||!client)return
+  body.textContent='Načítám návrhy…'
+  try{
+   const rows=await client.geometryV85()
+   if(ticket!==request||!panel.isConnected||!panel.open)return
+   const cards=document.createDocumentFragment()
+   for(const {source_id,revision,payload} of rows){
+    const key=source_id.slice(9)
+    const art=items.find(x=>'art:'+x.id===key&&x.version===payload.reference)
+    const card=document.createElement('article'),heading=document.createElement('h3'),info=document.createElement('p')
+    heading.textContent=(art?.name||key.split(':').slice(1).join(':'))+' · revize '+revision
+    const canvas=document.createElement('canvas')
+    canvas.width=800
+    canvas.height=art?Math.round(800*art.height/art.width):480
+    canvas.style.cssText='background:#16152a;display:block;width:100%;max-width:620px;height:auto'
+    const ctx=canvas.getContext('2d')
+    function draw(paths,color,closed){
+     ctx.lineWidth=4
+     ctx.strokeStyle=color
+     ctx.setLineDash(closed?[]:[12,6])
+     for(const path of paths){
+      ctx.beginPath()
+      for(const [i,[x,y]] of path.entries()){
+       if(!Number.isFinite(x)||!Number.isFinite(y))throw Error()
+       ctx[i?'lineTo':'moveTo'](8+x*(canvas.width-16),8+y*(canvas.height-16))
+      }
+      if(closed)ctx.closePath()
+      ctx.stroke()
+     }
+    }
+    draw(payload.paths,'#ffc766',true)
+    draw(payload.walkPaths||[],'#65e8ff',false)
+    info.textContent='Pouze náhled návrhu · zlatá čára označuje obrys. '+(payload.walkPaths?.length?'Modrá přerušovaná čára označuje cestu chůze.':'Samostatná cesta chůze není uložená.')+(art?'':' Schematický náhled bez podkladu.')
+    canvas.setAttribute('aria-label',heading.textContent)
+    card.append(heading,canvas,info)
+    cards.append(card)
+    if(art){
+     const img=new Image()
+     img.onload=()=>{
+      if(ticket!==request||!card.isConnected)return
+      ctx.globalCompositeOperation='destination-over'
+      ctx.drawImage(img,8,8,canvas.width-16,canvas.height-16)
+     }
+     img.onerror=()=>{info.textContent+=' Podklad se nepodařilo načíst.'}
+     img.src=photo(art)
+    }
+   }
+   body.replaceChildren(rows.length?cards:'Žádné dostupné návrhy.')
+  }catch{if(ticket===request)body.textContent='Návrhy se nepodařilo načíst. Zavři a znovu otevři náhled.'}
+ }
+}
+
