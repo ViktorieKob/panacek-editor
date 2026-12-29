@@ -2627,15 +2627,25 @@ function setupLevelEditor(section,outfit) {
     }
   }
   const signPalette=signEditor.querySelector("[data-sign-icons]");
+  const signObserver=iconObserver();
   const extraSignIcons=["stin","otaznik","vykricnik","zarivka"];
   for(const key of [...extraSignIcons,...editorCatalog.map(item=>item.id)]){
     const icon=editorSignIcons[key];
-    const button=document.createElement("button"),image=editorSignIcon(key);
+    const button=document.createElement("button"),image=document.createElement("canvas");
+    image.width=image.height=48;
     button.type="button";button.dataset.signIcon=key;
     image.setAttribute("aria-hidden","true");button.append(image,icon.label);
     button.addEventListener("pointerdown",event=>event.preventDefault());
     button.onclick=()=>insertSignToken("[ikona:"+key+"]");
     signPalette.append(button);
+    const paintSign=()=>SceneArt.thumbnail(()=>{
+      if(!button.isConnected)return;
+      const painted=editorSignIcon(key);
+      painted.setAttribute("aria-hidden","true");
+      button.firstElementChild.replaceWith(painted);
+    });
+    if(signObserver){button.paintOnce=paintSign;signObserver.observe(button)}
+    else paintSign();
   }
   signEditor.querySelector("[data-sign-search]").addEventListener("input",event=>{
     const groups=editorPaletteGroups(event.target.value);

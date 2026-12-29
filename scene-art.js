@@ -74,5 +74,11 @@ const SceneArt=(()=>{
     function abort(){if(active===frame)active=null;frame=null;}
     return {begin,end,cover,abort,ready:next=>ready&&next===key};
   }
-  return {watch,many,waiting,gate,defer,request,unrequested};
+  function thumbnail(draw){
+    const previous=active, frame={pending:new Set(),failed:new Set()};
+    active=frame;
+    try{draw()}finally{active=previous}
+    if(frame.pending.size)Promise.allSettled([...frame.pending].map(image=>image.decode())).then(draw);
+  }
+  return {watch,many,waiting,gate,defer,request,unrequested,thumbnail};
 })();
