@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio23'
+import {connect} from '../pages-cloud.mjs?v=studio24'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -981,4 +981,49 @@ $('original').onclick=async()=>{
  }catch{
   if(active===r)$('originalStatus').textContent='PNG nelze ověřit. Obnov katalog a zkus to znovu.'
  }finally{button.disabled=false}
+};{
+ const panel=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('div')
+ panel.id='sourceIndex'
+ summary.textContent='Originály · soukromý GitHub'
+ panel.append(summary,body)
+ $('privateSettings').before(panel)
+ let generation=0
+ panel.ontoggle=async()=>{
+  const token=++generation
+  body.replaceChildren()
+  if(!panel.open||!client)return
+  body.textContent='Načítám rejstřík…'
+  try{
+   const rows=await client.sourceIndex()
+   if(!panel.open||!panel.isConnected||generation!==token)return
+   if(rows.length!==1)throw Error()
+   const {repository,pages}=rows[0]
+   if(!/^[a-z0-9-]+\/[a-z0-9-]+$/i.test(repository)||pages.length!==92||new Set(pages.map(r=>r[0])).size!==92)throw Error()
+   const select=document.createElement('select'),list=document.createElement('div')
+   select.setAttribute('aria-label','Zdroj originálů')
+   const link=(file,label)=>{
+    const a=document.createElement('a')
+    a.href='https://github.com/'+repository+'/blob/main/izolace/originaly/'+file
+    a.target='_blank';a.rel='noopener noreferrer'
+    a.textContent=label
+    return a
+   }
+   const groups=new Map()
+   for(const [file,title] of pages){
+    if(!/^[a-z0-9-]+-[0-9]{2}\.md$/.test(file)||typeof title!=='string')throw Error()
+    const group=file.slice(0,-6)
+    if(!groups.has(group)){
+     groups.set(group,[])
+     select.add(new Option(group,group))
+    }
+    groups.get(group).push(link(file,title))
+   }
+   select.onchange=()=>list.replaceChildren(...groups.get(select.value))
+   select.onchange()
+   body.replaceChildren('Ke stažení potřebuješ přístup k soukromému repozitáři.',link('README.md','Všechny originály ↗'),select,list)
+  }catch{
+   if(token===generation)body.textContent='Rejstřík není pro tento účet dostupný nebo se ho nepodařilo načíst.'
+  }
+ }
 }
+
