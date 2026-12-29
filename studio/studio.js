@@ -40,7 +40,7 @@ const publishedCatalog=(()=>{
  return {current,load:async()=>common(...await Promise.all(['main','test'].map(current))),index,common}
 })()
 ;
-import {connect} from '../pages-cloud.mjs?v=studio18'
+import {connect} from '../pages-cloud.mjs?v=studio19'
 const $=id=>document.getElementById(id), login=$('login'),pw=login.elements.password
 let client,items,latest,active,versions,page=0,dirty=false
 const photo=r=>'/panacek-grafika/'+r.sha256+'.png'
@@ -846,6 +846,62 @@ async function editPoints(row){
    }
    body.replaceChildren(rows.length?cards:'Žádné dostupné návrhy.')
   }catch{if(ticket===request)body.textContent='Návrhy se nepodařilo načíst. Zavři a znovu otevři náhled.'}
+ }
+}
+{
+ const node=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
+ const panel=node('details'),title=node('summary','Soukromá nastavení ze Sites · V85'),body=node('div')
+ panel.id='privateSettings'
+ panel.append(title,body)
+ $('outsideOpen').after(panel)
+ const normalize=value=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+ let generation=0
+ panel.ontoggle=async()=>{
+  const ticket=++generation
+  body.replaceChildren()
+  if(!panel.open||!client)return
+  body.textContent='Načítám nastavení…'
+  try{
+   const rows=await client.metadataV85()
+   if(ticket!==generation||!panel.isConnected||!panel.open)return
+   if(rows.length!==190||new Set(rows.map(r=>r.source_id)).size!==190)throw Error()
+   const search=node('input'),filter=node('select'),total=node('p'),results=node('div')
+   search.type='search'
+   search.placeholder='Hledat název, štítek nebo funkci'
+   search.setAttribute('aria-label',search.placeholder)
+   filter.setAttribute('aria-label','Dostupnost ve V85')
+   const status=({payload:p,unavailable})=>p.archived?'Archiv':unavailable?'Bez dostupné verze':
+    p.main&&p.test?'Oba editory':p.main?'Ostrý editor':p.test?'Testovací editor':'Vypnuto'
+   filter.add(new Option('Všechny stavy',''))
+   for(const label of new Set(rows.map(status)))filter.add(new Option(label,label))
+   const records=rows.map(row=>{
+    const p=row.payload
+    const label=status(row)
+    const fields=[['Sekce',p.sectionId],['Kategorie',p.categoryId],['Podskupina',p.subId],['Sada',p.themeId],['Funkce',p.typeId],['Štítky',p.tags.join(', ')],['Popis',p.description],['Poznámky',p.notes],['ID',row.source_id.slice(5)],['Revize',row.revision]]
+    const name=p.name||row.source_id.slice(5)
+    return {name,label,fields,match:normalize([name,...fields.map(f=>f[1])].join(' '))}
+   }).sort((a,b)=>a.name.localeCompare(b.name,'cs'))
+   function draw(){
+    const query=normalize(search.value.trim())
+    const visible=records.filter(r=>(!filter.value||r.label===filter.value)&&r.match.includes(query))
+    total.textContent=visible.length+' z '+records.length+' · Stav při přenosu, pouze ke čtení'
+    results.replaceChildren()
+    for(const r of visible){
+     const card=node('details')
+     card.append(node('summary',r.name+' · '+r.label))
+     card.ontoggle=()=>{
+      if(!card.open||card.children.length>1)return
+      const dl=node('dl')
+      for(const [k,v] of r.fields)if(v)dl.append(node('dt',k),node('dd',String(v)))
+      card.append(dl)
+     }
+     results.append(card)
+    }
+   }
+   search.oninput=filter.onchange=draw
+   body.replaceChildren(search,filter,total,results)
+   draw()
+  }catch{if(ticket===generation)body.textContent='Nastavení není dostupné celé. Zkus přehled znovu otevřít.'}
  }
 }
 
