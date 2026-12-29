@@ -610,8 +610,30 @@ function editorTerrainArtworkHit(point,object,sprite){
   return mask.alpha[py*mask.w+px]>=16;
 }
 
+let studioPickPixel;
+function studioDecorationHit(object,local){
+  const ref=object.studioArt;
+  if(ref.type!=="outBench")return null;
+  const u=local.x/object.w,v=local.y/object.h;
+  if(!(u>=0&&v>=0&&u<1&&v<1))return false;
+  // Read one pixel only from an already loaded image. Retain the contour fallback.
+  try{
+    const image=editorStudioArtCache.get(ref.version+":"+ref.sha256);
+    if(!image?.complete||!image.naturalWidth||!image.naturalHeight)return null;
+    if(!studioPickPixel){
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=1;
+      studioPickPixel=canvas.getContext("2d",{willReadFrequently:true});
+    }
+    const ctx=studioPickPixel;
+    ctx.clearRect(0,0,1,1);
+    ctx.drawImage(image,Math.floor(u*image.naturalWidth),Math.floor(v*image.naturalHeight),1,1,0,0,1,1);
+    return ctx.getImageData(0,0,1,1).data[3]>=16;
+  }catch{studioPickPixel=null;return null;}
+}
 function editorMapPointInObject(point,object){
-  if(object.studioArt){const local=editorLocalPoint(object,point);const g=editorStudioArtGeometry(object.studioArt);if(g?.pieces.length)return g.pieces.some(poly=>{
+  if(object.studioArt){const local=editorLocalPoint(object,point);const hit=studioDecorationHit(object,local);if(hit!==null)return hit;
+    const g=editorStudioArtGeometry(object.studioArt);if(g?.pieces.length)return g.pieces.some(poly=>{
     let inside=false;const x=local.x/object.w,y=local.y/object.h;
     for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [a,b]=poly[i],[c,d]=poly[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)inside=!inside;}return inside;
   });}
